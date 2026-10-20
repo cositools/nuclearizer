@@ -143,8 +143,9 @@ void MModuleTrappingCorrection::CreateExpos()
 
 bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event) 
 {
-  if (Event->GetGuardRingVeto() || m_DetectorParamMap.empty()) {
-    return false;
+  if (Event->GetGuardRingVeto()) {
+    Event->SetAnalysisProgress(MAssembly::c_TrappingCorrection);
+    return true;
   } 
 
   for (unsigned int i = 0; i < Event->GetNHits(); ++i) {
