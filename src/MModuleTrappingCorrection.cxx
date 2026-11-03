@@ -187,8 +187,8 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         const DetectorTrappingData& detData = it->second;
 
         // Check depth bounds using this specific detector's CCE grid limits
-        double MinParamDepth = std::min(detData.m_Depths.front(), detData.m_Depths.back());
-        double MaxParamDepth = std::max(detData.m_Depths.front(), detData.m_Depths.back());
+        double MinParamDepth = min(detData.m_Depths.front(), detData.m_Depths.back());
+        double MaxParamDepth = max(detData.m_Depths.front(), detData.m_Depths.back());
         bool IsDepthOutofBounds = (DepthVal < MinParamDepth || DepthVal > MaxParamDepth);
 
         double rawLVEnergy = LVSH->GetEnergy(); 
@@ -233,8 +233,8 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         const DetectorTrappingData& detData = it->second;
 
         // Check depth bounds using this specific detector's CCE grid limits
-        double MinParamDepth = std::min(detData.m_Depths.front(), detData.m_Depths.back());
-        double MaxParamDepth = std::max(detData.m_Depths.front(), detData.m_Depths.back());
+        double MinParamDepth = min(detData.m_Depths.front(), detData.m_Depths.back());
+        double MaxParamDepth = max(detData.m_Depths.front(), detData.m_Depths.back());
         bool IsDepthOutofBounds = (DepthVal < MinParamDepth || DepthVal > MaxParamDepth);
     
 
@@ -306,8 +306,8 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
 
   m_DetectorParamMap.clear();
   MString Line;
-  int currentDetID = -1;
-  std::set<MString> SeenTokens; // track detector IDs to avoid duplicates
+  unsigned int currentDetID = g_UnsignedIntNotDefined;
+  set<MString> SeenTokens; // track detector IDs to avoid duplicates
 
   while (TrappingCorrectionFile.ReadLine(Line)) {
     Line = Line.Strip();
@@ -315,9 +315,9 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
 
     // Detect section header: "### <Detector ID>"
     if (Line.BeginsWith("###")) {
-      std::vector<MString> Tokens = Line.Tokenize(" ");
+      vector<MString> Tokens = Line.Tokenize(" ");
       if (Tokens.size() >= 2) {
-        currentDetID = Tokens.back().Strip().ToInt(); 
+        currentDetID = Tokens.back().Strip().ToUnsignedInt(); 
 
         MString TargetToken = Tokens[1]; 
         if (SeenTokens.find(TargetToken) != SeenTokens.end()) {
@@ -332,10 +332,10 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
     }
 
     // Skip comment lines or lines before the first detector section
-    if (currentDetID < 0 || Line.BeginsWith('#')) continue;
+    if (currentDetID == g_UnsignedIntNotDefined || Line.BeginsWith('#')) continue;
 
     // Tokenize using only commas as delimiters 
-    std::vector<MString> Tokens = Line.Tokenize(",", false);
+    vector<MString> Tokens = Line.Tokenize(",", false);
     DetectorTrappingData& det = m_DetectorParamMap[currentDetID];
 
     // Read parameters (A_HV, A_LV, B, C)
@@ -366,39 +366,73 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
   return true;
 }
 
+
 /////////////////////////////////////////////////////////////////////////////////
 
-double MModuleTrappingCorrection::GetSimBasedCorrectedEnergy(double DepthVal, double UncorrectedEnergy, const std::vector<double>& depths, const std::vector<double>& SimCCESortedE, const std::vector<double>& SimCCESortedH, double paramB, double paramC)
+
+double MModuleTrappingCorrection::GetSimBasedCorrectedEnergy(double DepthVal, double UncorrectedEnergy, const vector<double>& Depths, const vector<double>& SimCCESortedE, const vector<double>& SimCCESortedH, double paramB, double paramC)
 {
-  if (SimCCESortedE.empty() == true || SimCCESortedH.empty() == true) {
-    return UncorrectedEnergy;
-  }
-  double CCEBaseE = Interpolate(DepthVal, depths, SimCCESortedE);
-  double CCEBaseH = Interpolate(DepthVal, depths, SimCCESortedH);
+  // Evaluate the physical trapping function model
+  double ExpectedCentroidScaled = GetSimBasedScalingFactor(DepthVal, Depths, SimCCESortedE, SimCCESortedH, paramB, paramC);
+
+  // Reconstruct the true un-trapped energy 
+  return UncorrectedEnergy / ExpectedCentroidScaled;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////
+
+
+double MModuleTrappingCorrection::GetSimBasedScalingFactor(double DepthVal, const vector<double>& Depths, const vector<double>& SimCCESortedE, const vector<double>& SimCCESortedH, double paramB, double paramC)
+{
+  // Do not correct the energy if the CCE curves are missing
+  if (SimCCESortedE.empty() == true || SimCCESortedH.empty() == true) return 1.0;
+
+  // Look up the simulation CCE baseline using the interpolate function
+  double CCEBaseE = Interpolate(DepthVal, Depths, SimCCESortedE);
+  double CCEBaseH = Interpolate(DepthVal, Depths, SimCCESortedH);
   
   // Evaluate the physical trapping function model using class global popt variables
   double ExpectedCentroidScaled =  (1.0 - paramB * (1.0 - CCEBaseE)) * (1.0 - paramC * (1.0 - CCEBaseH));
 
   // Prevent division-by-zero or non-physical negative values
-  if (ExpectedCentroidScaled <= 0.0) {
-      return UncorrectedEnergy;
-  }
-
-  return UncorrectedEnergy / ExpectedCentroidScaled;
+  if (ExpectedCentroidScaled <= 0.0) return 1.0;
+  return ExpectedCentroidScaled;
 }
+
 
 /////////////////////////////////////////////////////////////////////////////////
 
 
-double MModuleTrappingCorrection::Interpolate(double x, const std::vector<double>& xp, const std::vector<double>& fp) {
+double MModuleTrappingCorrection::GetSimBasedScalingFactor(double DepthVal, unsigned int DetectorID, bool isLV)
+{
+  // Retrieve the trapping parameters for a given DetectorID from m_DetectorParamMap
+  DetectorTrappingData* T = GetDetectorData(DetectorID);
+
+  // If not trapping parameters are present, return 1.0 for "no correction"
+  if (T == nullptr) return 1.0; 
+
+  // Otherwise, determine the trapping parameters for the LV/HV side, depending on the value of isLV
+  if (isLV == true) {
+    return GetSimBasedScalingFactor(DepthVal, T->m_Depths, T->m_CCEs_LV_e, T->m_CCEs_LV_h, T->m_ParamB, T->m_ParamC);
+  } else {
+    return GetSimBasedScalingFactor(DepthVal, T->m_Depths, T->m_CCEs_HV_e, T->m_CCEs_HV_h, T->m_ParamB, T->m_ParamC);
+  }
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////
+
+
+double MModuleTrappingCorrection::Interpolate(double x, const vector<double>& xp, const vector<double>& fp) {
   // need an interpolation function to get continuous CCE values from the discrete simulation data
   if (xp.empty()) return 0.0;
   if (x <= xp.front()) return fp.front();
   if (x >= xp.back()) return fp.back();
 
   // Find the first element which is greater than or equal to x
-  auto it = std::lower_bound(xp.begin(), xp.end(), x);
-  size_t idx = std::distance(xp.begin(), it);
+  auto it = lower_bound(xp.begin(), xp.end(), x);
+  size_t idx = distance(xp.begin(), it);
 
   // Linear interpolation formula
   double x0 = xp[idx - 1];

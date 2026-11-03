@@ -716,7 +716,7 @@ bool MModuleDepthCalibration::LoadCoeffsFile(MString FileName)
 /////////////////////////////////////////////////////////////////////////////////
 
 
-std::vector<double>* MModuleDepthCalibration::GetPixelCoeffs(int PixelCode)
+vector<double>* MModuleDepthCalibration::GetPixelCoeffs(int PixelCode)
 {
   // Check to see if the stretch and offset have been loaded. If so, try to get the coefficients for the specified pixel.
   if (m_CoeffsFileIsLoaded == true) {

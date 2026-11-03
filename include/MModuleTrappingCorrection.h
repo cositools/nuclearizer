@@ -84,18 +84,24 @@ class MModuleTrappingCorrection : public MModule
   void SetPhotopeakMu(double mu) { m_PhotopeakMu = mu; }
   //! Get the photopeak mu value
   double GetPhotopeakMu() const  { return m_PhotopeakMu; }
-  
-  // protected methods:
- protected:
 
   //! Load in the specified SimCCE file
   bool LoadTrappingCorrectionFile(MString FName);
 
+  //! Get the sim-based scaling factor given the depth value and detector ID for the LV (isLV == true) or HV (isLV == false) energy
+  double GetSimBasedScalingFactor(double DepthVal, unsigned int DetectorID, bool isLV);
+
+  // protected methods:
+ protected:
+
   //! Get the Sim-based corrected energy given the depth value, uncorrected energy, and the sorted Sim CCE values
-  double GetSimBasedCorrectedEnergy(double DepthVal, double UncorrectedEnergy, const std::vector<double>& depths, const std::vector<double>& SimCCESortedE, const std::vector<double>& SimCCESortedH, double paramB, double paramC);
+  double GetSimBasedCorrectedEnergy(double DepthVal, double UncorrectedEnergy, const vector<double>& Depths, const vector<double>& SimCCESortedE, const vector<double>& SimCCESortedH, double paramB, double paramC);
+
+  //! Get the Sim-based scaling factor given the depth value, uncorrected energy, and the sorted Sim CCE values
+  double GetSimBasedScalingFactor(double DepthVal, const vector<double>& Depths, const vector<double>& SimCCESortedE, const vector<double>& SimCCESortedH, double paramB, double paramC);
 
   //! Interpolate a value given x, xp, and fp
-  double Interpolate(double x, const std::vector<double>& xp, const std::vector<double>& fp);
+  double Interpolate(double x, const vector<double>& xp, const vector<double>& fp);
 
 
 
@@ -118,7 +124,7 @@ class MModuleTrappingCorrection : public MModule
   // private members:
  private:
 
- //! Pointer to the depth calibration module
+  //! Pointer to the depth calibration module
   MModuleDepthCalibration* m_DepthCalibration = nullptr;
 
   //! Updated GUI to display the energy histogram
@@ -137,18 +143,21 @@ class MModuleTrappingCorrection : public MModule
     double m_ParamB    = 0.0;
     double m_ParamC    = 0.0;
 
-    std::vector<double> m_Depths;
-    std::vector<double> m_CCEs_HV_e;
-    std::vector<double> m_CCEs_HV_h;
-    std::vector<double> m_CCEs_LV_e;
-    std::vector<double> m_CCEs_LV_h;
+    vector<double> m_Depths;
+    vector<double> m_CCEs_HV_e;
+    vector<double> m_CCEs_HV_h;
+    vector<double> m_CCEs_LV_e;
+    vector<double> m_CCEs_LV_h;
   };
 
   //! Helper method using the struct pointer
-  const DetectorTrappingData* GetDetectorData(int DetID) const;
+  DetectorTrappingData* GetDetectorData(unsigned int DetID) {
+    if (m_DetectorParamMap.find(DetID) == m_DetectorParamMap.end()) return nullptr;
+    return &m_DetectorParamMap[DetID];
+  };
 
   //! Stores trapping parameters and CCE curves for all loaded detectors
-  std::map<int, DetectorTrappingData> m_DetectorParamMap; 
+  map<unsigned int, DetectorTrappingData> m_DetectorParamMap; 
 
 
 #ifdef ___CLING___
