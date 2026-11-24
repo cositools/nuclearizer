@@ -147,7 +147,10 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
   if (Event->GetGuardRingVeto()) {
     Event->SetAnalysisProgress(MAssembly::c_TrappingCorrection);
     return true;
-  } 
+  }
+
+  // Track which strips have been corrected, since a strip can be shared between multiple hits
+  std::set<MStripHit*> CorrectedStripHits;
 
   for (unsigned int i = 0; i < Event->GetNHits(); ++i) {
     MHit* H = Event->GetHit(i);
@@ -170,9 +173,6 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
       if (SH->IsLowVoltageStrip()) LVStrips.push_back(SH);
       else HVStrips.push_back(SH);
     }
-
-     // Track which strips have been corrected
-     std::set<MStripHit*> CorrectedStripHits;
 
     // To account for charge sharing, get the dominant strip in each category and its energy fraction
     double LVEnergyFraction = 0.0;
@@ -214,7 +214,11 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
           }
         }
 
-        LVSH->SetEnergy(correctedLVEnergy);    
+        LVSH->SetEnergy(correctedLVEnergy);
+        // The correction is a scale factor, so the resolution scales the same way
+        if (rawLVEnergy > 0) {
+          LVSH->SetEnergyResolution(LVSH->GetEnergyResolution() * correctedLVEnergy / rawLVEnergy);
+        }
 
         if (HasExpos() == true) {
           m_ExpoSpectrum->AddEnergyFinal(correctedLVEnergy, LVSH->IsNearestNeighbor(), LVSH->IsLowVoltageStrip());
@@ -260,7 +264,11 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
           }
         }
 
-        HVSH->SetEnergy(correctedHVEnergy);    
+        HVSH->SetEnergy(correctedHVEnergy);
+        // The correction is a scale factor, so the resolution scales the same way
+        if (rawHVEnergy > 0) {
+          HVSH->SetEnergyResolution(HVSH->GetEnergyResolution() * correctedHVEnergy / rawHVEnergy);
+        }
 
         if (HasExpos() == true) {
           m_ExpoSpectrum->AddEnergyFinal(correctedHVEnergy, HVSH->IsNearestNeighbor(), HVSH->IsLowVoltageStrip());
@@ -272,6 +280,57 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         }
       }
     }
+
+    // --- Update the hit energies and resolution from the corrected strip hits ---
+    // Defined in the same way as in MModuleStripPairingMultiRoundChiSquare
+    // TODO: Move this into a shared helper function so both modules use the same definition
+    if (LVStrips.empty() == true || HVStrips.empty() == true) {
+      continue;
+    }
+
+    double LVEnergy = 0.0;
+    double LVEnergyRes = 0.0;
+    for (MStripHit* SH : LVStrips) {
+      LVEnergy += SH->GetEnergy();
+      LVEnergyRes += SH->GetEnergyResolution() * SH->GetEnergyResolution();
+    }
+    LVEnergyRes = sqrt(LVEnergyRes);
+
+    double HVEnergy = 0.0;
+    double HVEnergyRes = 0.0;
+    for (MStripHit* SH : HVStrips) {
+      HVEnergy += SH->GetEnergy();
+      HVEnergyRes += SH->GetEnergyResolution() * SH->GetEnergyResolution();
+    }
+    HVEnergyRes = sqrt(HVEnergyRes);
+
+    double Energy = 0.0;
+    double EnergyResolution = 0.0;
+    if (H->GetStripHitMultipleTimesLV() == true) {
+      // The LV strip is shared with other hits, so only the HV side measures this hit's energy
+      Energy = HVEnergy;
+      EnergyResolution = HVEnergyRes;
+      LVEnergy = HVEnergy;
+    } else if (H->GetStripHitMultipleTimesHV() == true) {
+      // The HV strip is shared with other hits, so only the LV side measures this hit's energy
+      Energy = LVEnergy;
+      EnergyResolution = LVEnergyRes;
+      HVEnergy = LVEnergy;
+    } else if (LVEnergy > HVEnergy + 3 * HVEnergyRes) {
+      Energy = LVEnergy;
+      EnergyResolution = LVEnergyRes;
+    } else if (HVEnergy > LVEnergy + 3 * LVEnergyRes) {
+      Energy = HVEnergy;
+      EnergyResolution = HVEnergyRes;
+    } else { // Take weighted average of LV and HV energies if one is not significantly higher than the other
+      Energy = (LVEnergy / (LVEnergyRes * LVEnergyRes) + HVEnergy / (HVEnergyRes * HVEnergyRes)) / (1.0 / (LVEnergyRes * LVEnergyRes) + 1.0 / (HVEnergyRes * HVEnergyRes));
+      EnergyResolution = sqrt(1.0 / (1.0 / (LVEnergyRes * LVEnergyRes) + 1.0 / (HVEnergyRes * HVEnergyRes)));
+    }
+
+    H->SetEnergy(Energy);
+    H->SetLVEnergy(LVEnergy);
+    H->SetHVEnergy(HVEnergy);
+    H->SetEnergyResolution(EnergyResolution);
   }
 
   Event->SetAnalysisProgress(MAssembly::c_TrappingCorrection);
