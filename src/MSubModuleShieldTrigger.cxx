@@ -200,11 +200,15 @@ bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
       int ShieldDetGroup = -1;
       int ReadoutCrystalID = CrystalID;
 
-      if (DetectorID == "X0") {
+      if (DetectorID == "X0" || (DetectorID == "D0" && CrystalID == 0)) {
         ShieldDetGroup = 0;
+        // D0-0 is the fourth crystal on the X0 electronics.
+        if (DetectorID == "D0") ReadoutCrystalID = 3;
       }
-      else if (DetectorID == "X1") {
+      else if (DetectorID == "X1" || (DetectorID == "D1" && CrystalID == 0)) {
         ShieldDetGroup = 1;
+        // D1-0 is the fourth crystal on the X1 electronics.
+        if (DetectorID == "D1") ReadoutCrystalID = 3;
       }
       else if (DetectorID == "Y0" || (DetectorID == "Z0" && CrystalID == 4)) {
         ShieldDetGroup = 2;

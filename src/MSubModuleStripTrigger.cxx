@@ -309,11 +309,11 @@ bool MSubModuleStripTrigger::ProcessStripHits(MReadOutAssembly* Event)
       } else if (!IsLV && StripID >= 32 && StripID <= 63) {
         ASICofDet = 3;
       } else if (!IsLV && StripID == 64) {
-        m_HasGuardRingVeto = true;
+        if (HitIter->m_IsNearestNeighbor == false) m_HasGuardRingVeto = true;
         m_TotalGuardRingHitsCounter++;
         ASICofDet = 4;
       } else if (IsLV && StripID == 64) {
-        m_HasGuardRingVeto = true;
+        if (HitIter->m_IsNearestNeighbor == false) m_HasGuardRingVeto = true;
         m_TotalGuardRingHitsCounter++;
         ASICofDet = 5;
       } else {

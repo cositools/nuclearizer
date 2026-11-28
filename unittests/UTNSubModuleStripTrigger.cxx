@@ -308,27 +308,31 @@ bool UTNSubModuleStripTrigger::TestGuardRingVeto()
   N.AnalyzeEvent(&F);
   Passed = Evaluate("AnalyzeEvent()", "LV strip and HV guard ring", "A guard ring hit does not count as an HV strip: all hits are removed", F.GetNDEEStripHitsLV() + F.GetNDEEStripHitsHV(), 0u) && Passed;
 
-  // A sub-threshold guard ring neighbor of a triggered strip 63 (created by the charge transport) is no guard ring trigger
-  MSubModuleStripTrigger O;
-  Passed = EvaluateTrue("Initialize()", "dead time file", "Initialize succeeds", InitializeModule(O)) && Passed;
-  MReadOutAssembly G;
-  G.SetTimeUTC(MTime(50.0));
-  AddHit(G, 0, 63, true);
-  AddHit(G, 0, 40, false);
-  MDEEStripHit NN;
-  NN.m_ROE.SetDetectorID(0);
-  NN.m_ROE.SetStripID(64);
-  NN.m_ROE.IsLowVoltageStrip(true);
-  NN.m_IsGuardRing = true;
-  NN.m_IsNearestNeighbor = true;
-  NN.m_Energy = 0.0;
-  G.AddDEEStripHitLV(NN);
-  O.AnalyzeEvent(&G);
-  Passed = ExpectedToFail(EvaluateFalse("HasGuardRingVeto()", "LV strip 63 with sub-threshold guard ring neighbor", "A nearest-neighbor guard ring hit does not raise the guard ring veto", O.HasGuardRingVeto())) && Passed;
+  // Sub-threshold guard-ring neighbors do not veto on either detector side.
+  for (bool IsLV : {true, false}) {
+    MSubModuleStripTrigger O;
+    Passed = EvaluateTrue("Initialize()", "dead time file", "Initialize succeeds", InitializeModule(O)) && Passed;
+    MReadOutAssembly G;
+    G.SetTimeUTC(MTime(50.0));
+    AddHit(G, 0, 63, IsLV);
+    AddHit(G, 0, 40, !IsLV);
+    MDEEStripHit NN;
+    NN.m_ROE.SetDetectorID(0);
+    NN.m_ROE.SetStripID(64);
+    NN.m_ROE.IsLowVoltageStrip(IsLV);
+    NN.m_IsGuardRing = true;
+    NN.m_IsNearestNeighbor = true;
+    NN.m_Energy = 0.0;
+    if (IsLV) G.AddDEEStripHitLV(NN);
+    else G.AddDEEStripHitHV(NN);
+    O.AnalyzeEvent(&G);
+    Passed = EvaluateFalse("HasGuardRingVeto()", IsLV ? "LV guard ring" : "HV guard ring",
+      "A sub-threshold guard ring hit does not raise the veto", O.HasGuardRingVeto()) && Passed;
+    O.Finalize();
+  }
 
   M.Finalize();
   N.Finalize();
-  O.Finalize();
 
   return Passed;
 }

@@ -344,12 +344,21 @@ bool UTNSubModuleShieldTrigger::TestPanels()
   bool Passed = true;
 
   // Each known shield detector is assigned to a panel and creates a veto
-  vector<MString> Detectors = { "X0", "X1", "Y0", "Y1" };
+  vector<MString> Detectors = { "X0", "X1", "Y0", "Y1", "D0", "D1" };
   for (const MString& D : Detectors) {
     MSubModuleShieldTrigger M;
     Passed = EvaluateTrue("Initialize()", MString("valid file, shield detector ") + D, "Initialize succeeds", InitializeStandard(M)) && Passed;
-    Analyze(M, 300.0, D, 1);
+    Analyze(M, 300.0, D, 0);
     Passed = EvaluateTrue("AnalyzeEvent()", MString("shield detector ") + D, "A hit creates a veto", M.HasShieldVeto()) && Passed;
+  }
+
+  // Each D crystal shares its X panel but must count as a distinct readout crystal.
+  for (int Side = 0; Side < 2; ++Side) {
+    MSubModuleShieldTrigger M;
+    if (!InitializeStandard(M)) return EvaluateTrue("Initialize()", "X/D coincidence", "Initialize succeeds", false);
+    Analyze(M, 300.0, MString("X") + Side, 0);
+    Analyze(M, 300.0000005, MString("D") + Side, 0);
+    Passed = EvaluateNear("GetShieldDeadTimeEnd()", Side, "Coincident X and D crystals extend the shared window to 7 us", M.GetShieldDeadTimeEnd().GetAsDouble(), 300.000007, 2e-9) && Passed;
   }
 
   // The bottom shield Z0 / Z1 has the crystals 0-4 (ACS_Z0_0 .. ACS_Z0_4 in COSISMEX.ACS.det): every crystal must veto
