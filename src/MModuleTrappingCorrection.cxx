@@ -428,6 +428,17 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
     return false;
   }
 
+  // Reject detector sections without a CCE depth curve
+  for (const auto& Entry : m_DetectorParamMap) {
+    if (Entry.second.m_Depths.empty() == true) {
+      if (g_Verbosity >= c_Error) {
+        cout << m_XmlTag << ": ERROR: Detector " << Entry.first << " has no CCE depth curve in CCE file " << FileName << endl;
+      }
+      m_DetectorParamMap.clear();
+      return false;
+    }
+  }
+
   return true;
 }
 
