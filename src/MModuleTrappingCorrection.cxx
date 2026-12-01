@@ -27,6 +27,8 @@
 #include "MModuleTrappingCorrection.h"
 
 // Standard libs:
+#include <algorithm>
+#include <numeric>
 #include <set>
 
 // ROOT libs:
@@ -192,9 +194,9 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         // Access the parameter data once the iterator is fixed
         const DetectorTrappingData& detData = it->second;
 
-        // Check depth bounds using this specific detector's CCE grid limits
-        double MinParamDepth = std::min(detData.m_Depths.front(), detData.m_Depths.back());
-        double MaxParamDepth = std::max(detData.m_Depths.front(), detData.m_Depths.back());
+        // Check depth bounds using this specific detector's CCE grid limits (the grid is sorted ascending when loaded)
+        double MinParamDepth = detData.m_Depths.front();
+        double MaxParamDepth = detData.m_Depths.back();
         bool IsDepthOutofBounds = (DepthVal < MinParamDepth || DepthVal > MaxParamDepth);
 
         double rawLVEnergy = LVSH->GetEnergy(); 
@@ -242,9 +244,9 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         // Access the parameter data once the iterator is fixed
         const DetectorTrappingData& detData = it->second;
 
-        // Check depth bounds using this specific detector's CCE grid limits
-        double MinParamDepth = std::min(detData.m_Depths.front(), detData.m_Depths.back());
-        double MaxParamDepth = std::max(detData.m_Depths.front(), detData.m_Depths.back());
+        // Check depth bounds using this specific detector's CCE grid limits (the grid is sorted ascending when loaded)
+        double MinParamDepth = detData.m_Depths.front();
+        double MaxParamDepth = detData.m_Depths.back();
         bool IsDepthOutofBounds = (DepthVal < MinParamDepth || DepthVal > MaxParamDepth);
     
 
@@ -428,11 +430,40 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
     return false;
   }
 
-  // Reject detector sections without a CCE depth curve
-  for (const auto& Entry : m_DetectorParamMap) {
-    if (Entry.second.m_Depths.empty() == true) {
+  for (auto& Entry : m_DetectorParamMap) {
+    DetectorTrappingData& det = Entry.second;
+
+    // Reject detector sections without a CCE depth curve
+    if (det.m_Depths.empty() == true) {
       if (g_Verbosity >= c_Error) {
         cout << m_XmlTag << ": ERROR: Detector " << Entry.first << " has no CCE depth curve in CCE file " << FileName << endl;
+      }
+      m_DetectorParamMap.clear();
+      return false;
+    }
+
+    // Sort the CCE depth curve by ascending depth, since Interpolate() requires an ascending grid
+    // Sort the row indices by depth, then reorder all columns with them so the rows stay together
+    std::vector<size_t> Order(det.m_Depths.size());
+    std::iota(Order.begin(), Order.end(), 0);
+    std::sort(Order.begin(), Order.end(), [&det](size_t a, size_t b) { return det.m_Depths[a] < det.m_Depths[b]; });
+
+    auto Reorder = [&Order](std::vector<double>& Column) {
+      std::vector<double> Sorted;
+      Sorted.reserve(Column.size());
+      for (size_t idx : Order) Sorted.push_back(Column[idx]);
+      Column = Sorted;
+    };
+    Reorder(det.m_Depths);
+    Reorder(det.m_CCEs_HV_e);
+    Reorder(det.m_CCEs_HV_h);
+    Reorder(det.m_CCEs_LV_e);
+    Reorder(det.m_CCEs_LV_h);
+
+    // Reject duplicate depths, which would make the interpolation divide by zero
+    if (std::adjacent_find(det.m_Depths.begin(), det.m_Depths.end()) != det.m_Depths.end()) {
+      if (g_Verbosity >= c_Error) {
+        cout << m_XmlTag << ": ERROR: Detector " << Entry.first << " has duplicate depths in its CCE depth curve in CCE file " << FileName << endl;
       }
       m_DetectorParamMap.clear();
       return false;
