@@ -18,6 +18,7 @@
 
 // Standard libs:
 #include <vector>
+#include <set>
 #include <fstream>
 
 // ROOT libs:
@@ -117,6 +118,9 @@ class MModuleSaverMeasurementsL0 : public MModule
   MStripMap m_StripMap;
 
   bool m_StripMapLoaded;
+
+  //! Store the Detector IDs in the geometry
+  set<unsigned int> m_DetectorIDsInGeometry;
 
   //! Output file stream
   std::ofstream m_OutFile;

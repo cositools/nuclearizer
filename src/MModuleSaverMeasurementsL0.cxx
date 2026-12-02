@@ -39,6 +39,7 @@ using namespace std;
 // Nuclearizer libs:
 #include "MGUIOptionsSaverMeasurementsL0.h"
 #include "MEventTypeClassifier.h"
+#include "MModuleLoaderMeasurements.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -126,6 +127,8 @@ bool MModuleSaverMeasurementsL0::Initialize()
     return false;
   }
   m_StripMapLoaded = true;
+
+  m_DetectorIDsInGeometry = MModuleLoaderMeasurements::GetDetectorIDsFromGeometry(m_Geometry);
 
   m_SequenceCount = 0;
   m_TotalEventsWritten = 0;
@@ -341,10 +344,11 @@ bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
     // Get strip info
     unsigned int detID = hit->GetDetectorID();
     unsigned int stripNum = hit->GetStripID();
-
-    if (detID > 15) {
+    
+    // Skipping hits where its detector are not in the geometry (same as L0 loader)
+    if (m_DetectorIDsInGeometry.empty() == false && m_DetectorIDsInGeometry.count(detID) == 0) {
       if (g_Verbosity >= c_Error) {
-        cout<<m_XmlTag<<": Event "<<Event->GetID()<<": hit has invalid detector ID "<<detID<<"; skipping this hit"<<endl;
+        cout<<m_XmlTag<<": Event "<<Event->GetID()<<": detector "<<detID<<" is not in the geometry; skipping this hit"<<endl;
       }
       continue;
     }
