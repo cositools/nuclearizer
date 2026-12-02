@@ -149,9 +149,9 @@ bool MModuleLoaderMeasurementsFITS::OpenFITSFile(MString FileName)
     // Validate the file by checking the 1st extension header keywords
     string extName;
     m_ComptonTable->readKey("EXTNAME", extName);
-    if (extName != "GED_L1A") {
+    if (extName != "GCT_L1A" && extName != "GED_L1A") {
       if (g_Verbosity >= c_Error) {
-        cout << m_XmlTag << ": Invalid EXTNAME: expected 'GED_L1A', got '" << extName << "'" << endl;
+        cout << m_XmlTag << ": Invalid EXTNAME: expected 'GCT_L1A', got '" << extName << "'" << endl;
       }
       return false;
     }

@@ -20,7 +20,7 @@
 //
 // MFITSWriterL1a
 //
-// Writes a GED_L1A (Level 1a, raw strip hits) FITS file. Owned by
+// Writes a GCT_L1A (Level 1a, raw strip hits) FITS file. Owned by
 // MModuleSaverMeasurementsFITS; not a pipeline module itself.
 //
 ////////////////////////////////////////////////////////////////////////////////
@@ -80,14 +80,14 @@ MFITSWriterL1a::~MFITSWriterL1a()
 
 bool MFITSWriterL1a::Create(const MString& FileName)
 {
-  // Create the FITS file with an empty primary HDU and the GED_L1A extension.
+  // Create the FITS file with an empty primary HDU and the GCT_L1A extension.
   try {
     m_FITSFile = new FITS(string(FileName), RWmode::Write);
 
     // Primary header (Table 6.2d primary)
     PHDU& primary = m_FITSFile->pHDU();
     primary.addKey("TELESCOP", "COSI", "Telescope mission name");
-    primary.addKey("INSTRUME", "GED", "Instrument name");
+    primary.addKey("INSTRUME", "GCT", "Instrument name");
     primary.addKey("ORIGIN", "SSL", "Origin of the FITS file");
     primary.addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
 
@@ -102,7 +102,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     primary.addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start Date");
     primary.addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "Stop Date");
 
-    // GED_L1A binary table: 11 columns. P* = variable-length arrays (max 2080).
+    // GCT_L1A binary table: 11 columns. P* = variable-length arrays (max 2080).
     struct ColSpec { string name, format, unit, comment; };
     const std::vector<ColSpec> colsGedL1a = {
       {"TIME",        "1D",       "s",    "Mission Time in sec since 01 Jan 2025 00:00:00"},
@@ -128,7 +128,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
       colUnits.push_back(c.unit);
     }
 
-    m_Table = m_FITSFile->addTable("GED_L1A", 0, colNames, colFormats, colUnits);
+    m_Table = m_FITSFile->addTable("GCT_L1A", 0, colNames, colFormats, colUnits);
 
     {
       m_Table->makeThisCurrent();
@@ -147,9 +147,9 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     }
 
     // Extension header keywords (Table 6.2d)
-    m_Table->addKey("EXTNAME", "GED_L1A", "Name of this HDU");
+    m_Table->addKey("EXTNAME", "GCT_L1A", "Name of this HDU");
     m_Table->addKey("TELESCOP", "COSI", "Telescope mission name");
-    m_Table->addKey("INSTRUME", "GED", "Instrument name");
+    m_Table->addKey("INSTRUME", "GCT", "Instrument name");
     m_Table->addKey("DATAMODE", "SYNC", "Instrument datamode: synchronous or asynchronous");
     m_Table->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode: Scanning or Constant Zenith Angle");
     m_Table->addKey("OBSERVER", "John Tomsick", "Principal Investigator");
@@ -167,7 +167,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     m_Table->addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
     m_Table->addKey("PROCVER", "00.00.00.00", "Processing version");  // MM.XX.YY.NN; ICD reserves MM=00 for development/testing
     m_Table->addKey("CALDBVER", "cs20230401", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
-    m_Table->addKey("TLM2FITS", "TBD", "Telemetry converter FITS version");  // TODO: TBD
+    m_Table->addKey("TLM2FITS", "TBD", "Telemetry converter FITS version");  // TODO: Define TLM2FITS versioning, nuclearizer version? pipeline version? currently TBD
     m_Table->addKey("SEQPNUM", 0, "Times the dataset has been processed");
     m_Table->addKey("ORIGIN", "SSL", "Origin of the FITS files");
 

@@ -188,7 +188,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
 
     // Add some keywords to primary HDU
     m_PrimaryHDU->addKey("TELESCOP", "COSI", "Mission name");
-    m_PrimaryHDU->addKey("INSTRUME", "GED", "Instrument name");
+    m_PrimaryHDU->addKey("INSTRUME", "GCT", "Instrument name");
     m_PrimaryHDU->addKey("OBS_ID", "YYYYMMDD", "Observation ID"); //OBS_ID should have the same YYYYMMDD as the filename
     m_PrimaryHDU->addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start Date");  //DATE-OBS should have the start date and time of the data, and this should match the YYYYMMDD in the filename
     m_PrimaryHDU->addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "Stop Date");   //DATE-END should have the stop time of the data, i.e. the last timestamp
@@ -248,7 +248,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     }
 
     // Create binary table extension
-    string extName = (m_OutputDataLevel == 2) ? "GED_L2" : "GED_L1B";
+    string extName = (m_OutputDataLevel == 2) ? "GCT_L2" : "GCT_L1B";
     m_ScienceTable = m_FITSFile->addTable(extName, 0, colNames, colFormats, colUnits);
 
     {
@@ -270,7 +270,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     // Add keywords to science table
     m_ScienceTable->addKey("EXTNAME", extName, "name of this HDU");
     m_ScienceTable->addKey("TELESCOP", "COSI", "Telescope mission name");
-    m_ScienceTable->addKey("INSTRUME", "GED", "Instrument name");
+    m_ScienceTable->addKey("INSTRUME", "GCT", "Instrument name");
     m_ScienceTable->addKey("DATAMODE", "SYNC", "Instrument datamode: SYNC or ASYNC");
     m_ScienceTable->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode");
     m_ScienceTable->addKey("OBSERVER", "John Tomsick", "Principal Investigator");

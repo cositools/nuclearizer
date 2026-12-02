@@ -261,7 +261,7 @@ bool UTNFITSWriterL1a::TestCreate()
   Passed = EvaluateTrue("Create()", "new file", "The file exists", MFile::Exists(FileName)) && Passed;
   Passed = Evaluate("Create()", "new file", "The primary HDU has TELESCOP = COSI", ReadKey(FileName, 0, "TELESCOP"), MString("COSI")) && Passed;
   Passed = Evaluate("Create()", "new file", "The primary HDU has ORIGIN = SSL", ReadKey(FileName, 0, "ORIGIN"), MString("SSL")) && Passed;
-  Passed = Evaluate("Create()", "new file", "The extension is named GED_L1A", ReadKey(FileName, 1, "EXTNAME"), MString("GED_L1A")) && Passed;
+  Passed = Evaluate("Create()", "new file", "The extension is named GCT_L1A", ReadKey(FileName, 1, "EXTNAME"), MString("GCT_L1A")) && Passed;
   Passed = Evaluate("Create()", "new file", "The extension has ORIGIN = SSL", ReadKey(FileName, 1, "ORIGIN"), MString("SSL")) && Passed;
   Passed = Evaluate("Close()", "no events", "The table has no rows", CountRows(FileName), 0L) && Passed;
 
