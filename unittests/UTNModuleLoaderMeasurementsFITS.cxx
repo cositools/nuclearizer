@@ -276,7 +276,7 @@ bool UTNModuleLoaderMeasurementsFITS::TestInitializeErrors()
 
   Passed = EvaluateFalse("Initialize()", "missing file", "Initialize returns false", MissingResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "text file", "Initialize returns false for a non-FITS file", NotFITSResult) && Passed;
-  Passed = EvaluateFalse("Initialize()", "L1b file", "Initialize returns false for a file without GED_L1A extension", WrongLevelResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "L1b file", "Initialize returns false for a file without GCT_L1A extension", WrongLevelResult) && Passed;
 
   return Passed;
 }
