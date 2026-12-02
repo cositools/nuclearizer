@@ -56,7 +56,7 @@ struct MDEECrystalHit {
   MVector m_SimulatedPosition; // original: Position
   //! The simulated position in the detector
   MVector m_SimulatedPositionInDetector;
-  //! Detector ID  (X0, X1, Y0, Y1, Z0, Z1)
+  //! Detector ID  (X0, X1, Y0, Y1, Z0, Z1, D0, D1)
   MString m_DetectorID;
   //! Crystal ID
   unsigned int m_CrystalID;
