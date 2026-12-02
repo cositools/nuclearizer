@@ -109,7 +109,8 @@ uint8_t MEventTypeClassifier::Classify(MReadOutAssembly* Event)
   if (Event->GetGuardRingVeto() == true) {
     return 0x03 + Category;
   } else if (Event->GetShieldVeto() == true) {
-    return 0x09 + Category;
+    // Default to be Hard shield veto (same as DEE)
+    return 0x06 + Category;
   }
   return Category;
 }

@@ -426,7 +426,7 @@ bool UTNModuleSaverMeasurementsL0::TestEventType()
     Passed = Evaluate("GetEventType()", "single site, GR veto", "Single site with GR veto is 0x05", (unsigned int) M.CallGetEventType(&E), 0x05u) && Passed;
     E.SetGuardRingVeto(false);
     E.SetShieldVeto(true);
-    Passed = Evaluate("GetEventType()", "single site, shield veto", "Single site with (soft) shield veto is 0x0B", (unsigned int) M.CallGetEventType(&E), 0x0Bu) && Passed;
+    Passed = Evaluate("GetEventType()", "single site, shield veto", "Single site with (hard) shield veto is 0x08", (unsigned int) M.CallGetEventType(&E), 0x08u) && Passed;
   }
   {
     MReadOutAssembly E;

@@ -47,7 +47,7 @@ class MEventTypeClassifier
   //! If the event has an on-board event type, return it unchanged, otherwise determine it:
   //! 0x00-0x02 multi-detector Compton, single-detector Compton, single site, without veto,
   //! 0x03-0x05 the same with guard ring veto
-  //! 0x09-0x0B the same with (soft) shield veto,
+  //! 0x06-0x08 the same with (hard) shield veto,
   //! and 0x0C for a guard ring veto without any strip hit
   static uint8_t Classify(MReadOutAssembly* Event);
 
