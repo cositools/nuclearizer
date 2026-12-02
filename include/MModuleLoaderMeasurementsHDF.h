@@ -215,8 +215,6 @@ class MModuleLoaderMeasurementsHDF : public MModuleLoaderMeasurements
   //! Read a batch of hits using a hyperslab
   bool ReadBatchHits();
 
-  //! Collect the detector IDs from the geometry
-  void LoadDetectorIDsFromGeometry();
   //! Remove strip hits from detectors that are not in the geometry, and flag the event
   void RemoveStripHitsFromUnknownDetectors(MReadOutAssembly* Event);
 
@@ -317,11 +315,12 @@ class MModuleLoaderMeasurementsHDF : public MModuleLoaderMeasurements
   //! The strip map
   MStripMap m_StripMap;
 
-  //! Detector IDs of the GeD_X detectors in the geometry
-  set<unsigned int> m_DetectorIDsInGeometry;
   
   //! Number of events removed because all strip hits were on detectors not in the geometry
   unsigned int m_NEventsOnlyUnknownDetectors;
+
+  //! Number of strip hits skipped because their DIB was disabled (likely garbage)
+  unsigned int m_NStripHitsOnDisabledDIBs;
 
   //! Variable that deteremines if the user wants to include Nearest Neighbors
   bool m_IncludeNearestNeighbor;

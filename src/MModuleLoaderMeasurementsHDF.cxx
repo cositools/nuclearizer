@@ -42,8 +42,6 @@ using namespace std;
 #include "MReadOutDataADCValue.h"
 #include "MReadOutDataTiming.h"
 #include "MReadOutDataOrigins.h"
-#include "MDGeometryQuest.h"
-#include "MDDetector.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -177,6 +175,7 @@ bool MModuleLoaderMeasurementsHDF::Initialize()
 
   m_NEventsInFile = 0;
   m_NEventsOnlyUnknownDetectors = 0;
+  m_NStripHitsOnDisabledDIBs = 0;
   m_NGoodEventsInFile = 0;
   m_RTBEventCounter = 0;
     
@@ -649,38 +648,6 @@ bool MModuleLoaderMeasurementsHDF::ReadBatchHits()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MModuleLoaderMeasurementsHDF::LoadDetectorIDsFromGeometry()
-{
-  // Collect the detector IDs of all GeDs in the geometry
-
-  m_DetectorIDsInGeometry.clear();
-
-  if (m_Geometry == nullptr) return;
-
-  for (MDDetector* Detector : m_Geometry->GetDetectorList()) {
-    MString Name = Detector->GetName();
-    if (Detector->GetTypeName() == "Strip3D" && Name.BeginsWith("GeD_") == true) {
-      Name.RemoveAllInPlace("GeD_");
-      m_DetectorIDsInGeometry.insert(Name.ToUnsignedInt());
-    }
-  }
-
-  // Keep all strip hits if the detector names don't follow convention
-  if (m_DetectorIDsInGeometry.empty() == true && g_Verbosity >= c_Warning) {
-    cout<<m_XmlTag<<": No GeD_X detectors found in the geometry - keeping strip hits from all detectors"<<endl;
-  }
-
-  if (g_Verbosity >= c_Info) {
-    cout<<m_XmlTag<<": Detector IDs in the geometry:";
-    for (unsigned int DetID : m_DetectorIDsInGeometry) cout<<" "<<DetID;
-    cout<<endl;
-  }
-}
-
-
-////////////////////////////////////////////////////////////////////////////////
-
-
 void MModuleLoaderMeasurementsHDF::RemoveStripHitsFromUnknownDetectors(MReadOutAssembly* Event)
 {
   // If there are not GeD_X detectors in the geometry, don't remove strip hits
@@ -716,6 +683,9 @@ bool MModuleLoaderMeasurementsHDF::AnalyzeEvent(MReadOutAssembly* Event)
   // Here: Just read it.
 
   bool IsZeroDataBug = false;
+
+  // True if this event contained strip hits on a DIB that was not enabled during the run
+  bool HasHitsOnDisabledDIB = false;
 
   unsigned int NStripHits = 1;
   unsigned int StripHitIndex = 0;
@@ -860,6 +830,10 @@ bool MModuleLoaderMeasurementsHDF::AnalyzeEvent(MReadOutAssembly* Event)
         } else {
           Event->AddStripHit(H);
         }
+      } else if (m_StripMap.IsOnDisabledDIB(StripID) == true) {
+        // Strip on disabled DIB: skip the strip hit, keep the event, and count the instances
+        m_NStripHitsOnDisabledDIBs++;
+        HasHitsOnDisabledDIB = true;
       } else {
         if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Read-out ID "<<StripID<<" not found in strip map"<<endl;
         return false;
@@ -943,6 +917,10 @@ bool MModuleLoaderMeasurementsHDF::AnalyzeEvent(MReadOutAssembly* Event)
           } else {
             Event->AddStripHit(H);
           }
+        } else if (m_StripMap.IsOnDisabledDIB(Hit.m_StripID) == true) {
+          // Strip on disabled DIB: skip the hit, keep the event, and count the instances
+          m_NStripHitsOnDisabledDIBs++;
+          HasHitsOnDisabledDIB = true;
         } else {
           if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Read-out ID "<<Hit.m_StripID<<" not found in strip map"<<endl;
           return false;
@@ -996,7 +974,7 @@ bool MModuleLoaderMeasurementsHDF::AnalyzeEvent(MReadOutAssembly* Event)
     if (Event->HasUnknownDetector_QualityFlag() == true) {
       // Expected: all strip hits were on detectors that are not in the geometry
       m_NEventsOnlyUnknownDetectors++;
-    } else if (g_Verbosity >= c_Error) {
+    } else if (HasHitsOnDisabledDIB == false && g_Verbosity >= c_Error) {
       cout<<m_XmlTag<<": Event had no (valid) strip hits"<< endl;
     }
     return false;
@@ -1024,6 +1002,7 @@ void MModuleLoaderMeasurementsHDF::Finalize()
     cout<<"MModuleLoaderMeasurementsHDF: "<<endl;
     cout<<"  * all events on file:  "<<m_NEventsInFile<<endl;
     cout<<"  * events with only unknown detectors: "<<m_NEventsOnlyUnknownDetectors<<endl;
+    cout<<"  * strip hits on disabled DIBs: "<<m_NStripHitsOnDisabledDIBs<<endl;
     cout<<"  * good events on file: "<<m_NGoodEventsInFile<<endl;
   }
 
