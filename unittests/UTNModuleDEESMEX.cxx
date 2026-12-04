@@ -97,10 +97,10 @@ class UTNModuleDEESMEX : public MUnitTest
   MString m_TACCalFileName;
   //! The strip map file name
   MString m_StripMapFileName;
-  //! The shield energy correction file name
-  MString m_ShieldCorrectionFileName;
-  //! The shield energy calibration (energy to ADC) file name
-  MString m_ShieldCalibrationFileName;
+  //! The ACS energy correction file name
+  MString m_ACSEnergyCorrectionFileName;
+  //! The ACS energy calibration (energy to ADC) file name
+  MString m_ACSEnergyCalibrationFileName;
   //! The dead time file name
   MString m_DeadtimeFileName;
 };
@@ -248,18 +248,18 @@ bool UTNModuleDEESMEX::WriteFiles()
   m_TACCalFileName = GetTemporaryFileName("deesmex.taccal.csv");
   Written = WriteTextFile(m_TACCalFileName, TAC) && Written;
 
-  // Shield energy correction for X0 crystal 3
-  m_ShieldCorrectionFileName = GetTemporaryFileName("deesmex.shield.txt");
-  Written = WriteTextFile(m_ShieldCorrectionFileName, "X0 3 1 1 1 0 0 1.0 0.0 1.0 0.0 0.0\n") && Written;
+  // ACS energy correction for X0 crystal 3
+  m_ACSEnergyCorrectionFileName = GetTemporaryFileName("deesmex.acscorrection.txt");
+  Written = WriteTextFile(m_ACSEnergyCorrectionFileName, "X0 3 1 1 1 0 0 1.0 0.0 1.0 0.0 0.0\n") && Written;
 
-  // Shield energy calibration for X0 crystal 3 in the format of the NRL calibration CSV:
+  // ACS energy calibration for X0 crystal 3 in the format of the NRL calibration CSV:
   // ADC = A*Energy^2 + B*Energy + C with A = -2^-10, B = 8, C = 1600.
   // The committed NRL file is not used: it has no X0 crystal 3, and the test must not depend on its fit values
   MString Calibration = "Detector Meta Data,,,,,,,,ADC to Energy Fit Parameters (ax^2 + bx + c),,,,,,Resolution,\n";
   Calibration += "scb,gamma_channel,sipm_crystal,dac_id,cathod,asic,pannel,measured_cathod_voltage,a,a_err,b,b_err,c,c_err,Resolution @ 662 keV,Resolution Err @ 662 keV\n";
   Calibration += "C,8,X0-3,7,1,1,X0,27.5,-0.0009765625,0,8,0,1600,0,15.0,0.1\n";
-  m_ShieldCalibrationFileName = GetTemporaryFileName("deesmex.shieldcalibration.csv");
-  Written = WriteTextFile(m_ShieldCalibrationFileName, Calibration) && Written;
+  m_ACSEnergyCalibrationFileName = GetTemporaryFileName("deesmex.acscalibration.csv");
+  Written = WriteTextFile(m_ACSEnergyCalibrationFileName, Calibration) && Written;
 
   // Dead times
   m_DeadtimeFileName = GetTemporaryFileName("deesmex.deadtime.txt");
@@ -290,8 +290,8 @@ void UTNModuleDEESMEX::ConfigureFiles(MModuleDEESMEX& M)
   M.SetDepthCoefficientsFileName(m_CoeffsFileName);
   M.SetTACCalFileName(m_TACCalFileName);
   M.SetStripMapFileName(m_StripMapFileName);
-  M.SetShieldEnergyCorrectionFileName(m_ShieldCorrectionFileName);
-  M.SetShieldEnergyCalibrationFileName(m_ShieldCalibrationFileName);
+  M.SetACSEnergyCorrectionFileName(m_ACSEnergyCorrectionFileName);
+  M.SetACSEnergyCalibrationFileName(m_ACSEnergyCalibrationFileName);
   M.SetDeadtimeFileName(m_DeadtimeFileName);
   M.SetApplyResolutionCalibration(false);
   M.SetApplyTimingResolutionCalibration(false);
@@ -438,8 +438,8 @@ bool UTNModuleDEESMEX::TestGettersSetters()
   M.SetDepthCoefficientsFileName("c.csv");
   M.SetTACCalFileName("tac.csv");
   M.SetStripMapFileName("m.map");
-  M.SetShieldEnergyCorrectionFileName("sh.txt");
-  M.SetShieldEnergyCalibrationFileName("cal.csv");
+  M.SetACSEnergyCorrectionFileName("acs.txt");
+  M.SetACSEnergyCalibrationFileName("cal.csv");
   M.SetDeadtimeFileName("dt.txt");
   Passed = Evaluate("SetEnergyCalibrationFileName/GetEnergyCalibrationFileName", "e.ecal", "Returns the set name", M.GetEnergyCalibrationFileName(), MString("e.ecal")) && Passed;
   Passed = Evaluate("SetHardwareThresholdFileName/GetHardwareThresholdFileName", "t.csv", "Returns the set name", M.GetHardwareThresholdFileName(), MString("t.csv")) && Passed;
@@ -448,8 +448,8 @@ bool UTNModuleDEESMEX::TestGettersSetters()
   Passed = Evaluate("SetTACCalFileName/GetTACCalFileName", "tac.csv", "Returns the set name", M.GetTACCalFileName(), MString("tac.csv")) && Passed;
   Passed = Evaluate("SetStripMapFileName/GetStripMapFileName", "m.map", "Returns the set name", M.GetStripMapFileName(), MString("m.map")) && Passed;
   Passed = EvaluateTrue("GetStripMap()", "before Initialize()", "No strip map is available", M.GetStripMap() == nullptr) && Passed;
-  Passed = Evaluate("SetShieldEnergyCorrectionFileName/GetShieldEnergyCorrectionFileName", "sh.txt", "Returns the set name", M.GetShieldEnergyCorrectionFileName(), MString("sh.txt")) && Passed;
-  Passed = Evaluate("SetShieldEnergyCalibrationFileName/GetShieldEnergyCalibrationFileName", "cal.csv", "Returns the set name", M.GetShieldEnergyCalibrationFileName(), MString("cal.csv")) && Passed;
+  Passed = Evaluate("SetACSEnergyCorrectionFileName/GetACSEnergyCorrectionFileName", "acs.txt", "Returns the set name", M.GetACSEnergyCorrectionFileName(), MString("acs.txt")) && Passed;
+  Passed = Evaluate("SetACSEnergyCalibrationFileName/GetACSEnergyCalibrationFileName", "cal.csv", "Returns the set name", M.GetACSEnergyCalibrationFileName(), MString("cal.csv")) && Passed;
   Passed = Evaluate("SetDeadtimeFileName/GetDeadtimeFileName", "dt.txt", "Returns the set name", M.GetDeadtimeFileName(), MString("dt.txt")) && Passed;
   M.SetApplyResolutionCalibration(false);
   M.SetApplyTimingResolutionCalibration(false);
@@ -478,8 +478,8 @@ bool UTNModuleDEESMEX::TestXmlRoundTrip()
   Writer.SetDepthCoefficientsFileName("/d/c.csv");
   Writer.SetTACCalFileName("/d/tac.csv");
   Writer.SetStripMapFileName("/d/m.map");
-  Writer.SetShieldEnergyCorrectionFileName("/d/sh.txt");
-  Writer.SetShieldEnergyCalibrationFileName("/d/cal.csv");
+  Writer.SetACSEnergyCorrectionFileName("/d/acs.txt");
+  Writer.SetACSEnergyCalibrationFileName("/d/cal.csv");
   Writer.SetDeadtimeFileName("/d/dt.txt");
   Writer.SetApplyResolutionCalibration(false);
   Writer.SetApplyTimingResolutionCalibration(false);
@@ -495,8 +495,8 @@ bool UTNModuleDEESMEX::TestXmlRoundTrip()
   Passed = Evaluate("ReadXmlConfiguration()", "DepthCoefficientsFileName", "Survives", Reader.GetDepthCoefficientsFileName(), MString("/d/c.csv")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "TACCalFileName", "Survives", Reader.GetTACCalFileName(), MString("/d/tac.csv")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "StripMapFileName", "Survives", Reader.GetStripMapFileName(), MString("/d/m.map")) && Passed;
-  Passed = Evaluate("ReadXmlConfiguration()", "ShieldEnergyCorrectionFileName", "Survives", Reader.GetShieldEnergyCorrectionFileName(), MString("/d/sh.txt")) && Passed;
-  Passed = Evaluate("ReadXmlConfiguration()", "ShieldEnergyCalibrationFileName", "Survives", Reader.GetShieldEnergyCalibrationFileName(), MString("/d/cal.csv")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "ACSEnergyCorrectionFileName", "Survives", Reader.GetACSEnergyCorrectionFileName(), MString("/d/acs.txt")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "ACSEnergyCalibrationFileName", "Survives", Reader.GetACSEnergyCalibrationFileName(), MString("/d/cal.csv")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "DeadtimeFileName", "Survives", Reader.GetDeadtimeFileName(), MString("/d/dt.txt")) && Passed;
   Passed = EvaluateFalse("ReadXmlConfiguration()", "ApplyResolutionCalibration", "Survives", Reader.GetApplyResolutionCalibration()) && Passed;
   Passed = EvaluateFalse("ReadXmlConfiguration()", "ApplyTimingResolutionCalibration", "Survives", Reader.GetApplyTimingResolutionCalibration()) && Passed;
@@ -529,15 +529,15 @@ bool UTNModuleDEESMEX::TestInitialize()
   NoCalibration.SetEnergyCalibrationFileName(GetTemporaryFileName("missing.ecal"));
   bool NoCalibrationResult = NoCalibration.Initialize();
 
-  MModuleDEESMEX NoShield;
-  Configure(NoShield);
-  NoShield.SetShieldEnergyCorrectionFileName(GetTemporaryFileName("missing.shield.txt"));
-  bool NoShieldResult = NoShield.Initialize();
+  MModuleDEESMEX NoACSCorrection;
+  Configure(NoACSCorrection);
+  NoACSCorrection.SetACSEnergyCorrectionFileName(GetTemporaryFileName("missing.acscorrection.txt"));
+  bool NoACSCorrectionResult = NoACSCorrection.Initialize();
 
-  MModuleDEESMEX NoShieldCalibration;
-  Configure(NoShieldCalibration);
-  NoShieldCalibration.SetShieldEnergyCalibrationFileName(GetTemporaryFileName("missing.shieldcalibration.csv"));
-  bool NoShieldCalibrationResult = NoShieldCalibration.Initialize();
+  MModuleDEESMEX NoACSCalibration;
+  Configure(NoACSCalibration);
+  NoACSCalibration.SetACSEnergyCalibrationFileName(GetTemporaryFileName("missing.acscalibration.csv"));
+  bool NoACSCalibrationResult = NoACSCalibration.Initialize();
 
   MModuleDEESMEX NoStripMap;
   Configure(NoStripMap);
@@ -555,8 +555,8 @@ bool UTNModuleDEESMEX::TestInitialize()
 
   Passed = EvaluateFalse("Initialize()", "no geometry", "Initialize returns false", NoGeometryResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "missing energy calibration", "Initialize returns false", NoCalibrationResult) && Passed;
-  Passed = EvaluateFalse("Initialize()", "missing shield correction", "Initialize returns false", NoShieldResult) && Passed;
-  Passed = EvaluateFalse("Initialize()", "missing shield calibration", "Initialize returns false", NoShieldCalibrationResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing ACS energy correction", "Initialize returns false", NoACSCorrectionResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing ACS energy calibration", "Initialize returns false", NoACSCalibrationResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "no strip map", "Initialize returns false", NoStripMapResult) && Passed;
   Passed = EvaluateTrue("Initialize()", "all files", "Initialize succeeds", GoodResult) && Passed;
   Passed = EvaluateTrue("GetStripMap()", "after Initialize()", "The strip map of the depth readout is available", GoodHasStripMap) && Passed;
@@ -656,13 +656,13 @@ bool UTNModuleDEESMEX::TestShieldVeto()
   EnableDefaultStreams();
   g_Verbosity = OldVerbosity;
 
-  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and shield hit", "The shield veto is set", E.GetShieldVeto()) && Passed;
-  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and shield hit", "The c_DetectorEffectsEngine analysis progress is set", E.HasAnalysisProgress(MAssembly::c_DetectorEffectsEngine)) && Passed;
-  Passed = Evaluate("AnalyzeEvent()", "GeD and shield hit", "No strip hits are created for a vetoed event", E.GetNStripHits(), 0u) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and ACS hit", "The shield veto is set", E.GetShieldVeto()) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and ACS hit", "The c_DetectorEffectsEngine analysis progress is set", E.HasAnalysisProgress(MAssembly::c_DetectorEffectsEngine)) && Passed;
+  Passed = Evaluate("AnalyzeEvent()", "GeD and ACS hit", "No strip hits are created for a vetoed event", E.GetNStripHits(), 0u) && Passed;
 
   // With the shield veto disabled the GeD hit is processed
   vector<MSimEvent*> Sim2 = ReadSimEvents("SE\nID 1 1\nTI 20.0\nHTsim 3;0.0625;0.1875;0.0;500.0;0.0;1\nHTsim 8;0.5;0.5;10.5;300.0;0.0;1\n");
-  Passed = EvaluateSize("MFileEventsSim::GetNextEvent()", "GeD and shield hit", "One simulated event is read for the disabled-veto case", Sim2.size(), 1) && Passed;
+  Passed = EvaluateSize("MFileEventsSim::GetNextEvent()", "GeD and ACS hit", "One simulated event is read for the disabled-veto case", Sim2.size(), 1) && Passed;
   if (Sim2.size() == 1) {
     MModuleDEESMEX N;
     Configure(N);
@@ -677,16 +677,16 @@ bool UTNModuleDEESMEX::TestShieldVeto()
     g_Verbosity = OldVerbosity;
     Passed = EvaluateFalse("AnalyzeEvent()", "shield veto disabled", "The shield veto is not set", F.GetShieldVeto()) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "shield veto disabled", "Strip hits are created", F.GetNStripHits() > 0) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield veto disabled", "The shield hit is converted into a crystal hit", F.GetNCrystalHits(), 1u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "shield veto disabled", "The ACS hit is converted into a crystal hit", F.GetNCrystalHits(), 1u) && Passed;
     if (F.GetNCrystalHits() == 1) {
-      // The energy is smeared by the shield energy correction, but the ADC value follows from the corrected energy
+      // The energy is smeared by the ACS energy correction, but the ADC value follows from the corrected energy
       // with the coefficients of X0 crystal 3, ADC = A*E^2 + B*E + C; the ADC value is an integer, thus the tolerance of 1
       MCrystalHit* CH = F.GetCrystalHit(0);
       const double A = -0.0009765625;
       const double B = 8.0;
       const double C = 1600.0;
       const double CorrectedEnergy = CH->GetEnergy();
-      Passed = EvaluateNear("AnalyzeEvent()", "shield veto disabled", "The ADC value of the crystal hit follows from the coefficients of X0 crystal 3 in the shield calibration file", CH->GetADCUnits(), A * CorrectedEnergy * CorrectedEnergy + B * CorrectedEnergy + C, 1.0) && Passed;
+      Passed = EvaluateNear("AnalyzeEvent()", "shield veto disabled", "The ADC value of the crystal hit follows from the coefficients of X0 crystal 3 in the ACS calibration file", CH->GetADCUnits(), A * CorrectedEnergy * CorrectedEnergy + B * CorrectedEnergy + C, 1.0) && Passed;
     }
     if (InitN == true) N.Finalize();
   }

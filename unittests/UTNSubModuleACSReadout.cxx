@@ -155,8 +155,8 @@ bool UTNSubModuleACSReadout::TestGettersSetters()
   bool Passed = true;
 
   MSubModuleACSReadout M;
-  M.SetACSEnergyCalibrationFileName("ShieldEnergyCalibration_NRL.csv");
-  Passed = Evaluate("SetACSEnergyCalibrationFileName/GetACSEnergyCalibrationFileName", "ShieldEnergyCalibration_NRL.csv", "Returns the set name", M.GetACSEnergyCalibrationFileName(), MString("ShieldEnergyCalibration_NRL.csv")) && Passed;
+  M.SetACSEnergyCalibrationFileName("ACSEnergyCalibration_NRL.csv");
+  Passed = Evaluate("SetACSEnergyCalibrationFileName/GetACSEnergyCalibrationFileName", "ACSEnergyCalibration_NRL.csv", "Returns the set name", M.GetACSEnergyCalibrationFileName(), MString("ACSEnergyCalibration_NRL.csv")) && Passed;
 
   return Passed;
 }
@@ -469,14 +469,14 @@ bool UTNSubModuleACSReadout::TestNRLCalibrationFile()
   // The committed NRL calibration file: two header lines, 16 columns, and Windows line endings.
   // The checks don't use the fit values, thus they stay valid when the calibration is updated
   MSubModuleACSReadout M;
-  M.SetACSEnergyCalibrationFileName(MString(NuclearizerEnv) + "/resource/dee/ShieldEnergyCalibration_NRL.csv");
+  M.SetACSEnergyCalibrationFileName(MString(NuclearizerEnv) + "/resource/dee/ACSEnergyCalibration_NRL.csv");
 
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   bool Init = M.Initialize();
   g_Verbosity = OldVerbosity;
 
-  Passed = EvaluateTrue("Initialize()", "ShieldEnergyCalibration_NRL.csv", "Initialize returns true with the committed NRL calibration file", Init) && Passed;
+  Passed = EvaluateTrue("Initialize()", "ACSEnergyCalibration_NRL.csv", "Initialize returns true with the committed NRL calibration file", Init) && Passed;
   if (Init == false) return Passed;
 
   // All 24 read-out channels of the ACS: X0, X1, Y0, Y1 with crystals 0-2, Z0, Z1 with crystals 0-4, D0 and D1 with crystal 0
@@ -496,7 +496,7 @@ bool UTNSubModuleACSReadout::TestNRLCalibrationFile()
   }
   g_Verbosity = OldVerbosity;
 
-  Passed = Evaluate("Initialize()", "ShieldEnergyCalibration_NRL.csv", "The ACS has 24 read-out channels", (unsigned int) Channels.size(), 24u) && Passed;
+  Passed = Evaluate("Initialize()", "ACSEnergyCalibration_NRL.csv", "The ACS has 24 read-out channels", (unsigned int) Channels.size(), 24u) && Passed;
   for (unsigned int i = 0; i < Channels.size(); ++i) {
     Passed = EvaluateTrue("AnalyzeEvent()", MString("channel ") + Channels[i] + " at 662 keV", "The channel has a calibration: the ADC value is above 0", ADCValues[i] > 0) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", MString("channel ") + Channels[i] + " at 662 keV", "The ADC value is below the end of the range 16383", ADCValues[i] < 16383) && Passed;
