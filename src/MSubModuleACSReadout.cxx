@@ -1,5 +1,5 @@
 /*
- * MSubModuleShieldReadout.cxx
+ * MSubModuleACSReadout.cxx
  *
  *
  * Copyright (C) by Andreas Zoglauer, Valentina Fioretti.
@@ -18,13 +18,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-// MSubModuleShieldReadout
+// MSubModuleACSReadout
 //
 ////////////////////////////////////////////////////////////////////////////////
 
 
 // Include the header:
-#include "MSubModuleShieldReadout.h"
+#include "MSubModuleACSReadout.h"
 
 // Standard libs:
 #include <cmath>
@@ -42,48 +42,48 @@
 
 
 #ifdef ___CLING___
-ClassImp(MSubModuleShieldReadout)
+ClassImp(MSubModuleACSReadout)
 #endif
 
 
-constexpr unsigned int MSubModuleShieldReadout::m_NumberOfCSVColumns;
-constexpr unsigned int MSubModuleShieldReadout::m_ChannelIdentifierColumn;
-constexpr unsigned int MSubModuleShieldReadout::m_QuadraticCoefficientColumn;
-constexpr unsigned int MSubModuleShieldReadout::m_LinearCoefficientColumn;
-constexpr unsigned int MSubModuleShieldReadout::m_ConstantCoefficientColumn;
-constexpr double MSubModuleShieldReadout::m_MaxADCRange;
+constexpr unsigned int MSubModuleACSReadout::m_NumberOfCSVColumns;
+constexpr unsigned int MSubModuleACSReadout::m_ChannelIdentifierColumn;
+constexpr unsigned int MSubModuleACSReadout::m_QuadraticCoefficientColumn;
+constexpr unsigned int MSubModuleACSReadout::m_LinearCoefficientColumn;
+constexpr unsigned int MSubModuleACSReadout::m_ConstantCoefficientColumn;
+constexpr double MSubModuleACSReadout::m_MaxADCRange;
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MSubModuleShieldReadout::MSubModuleShieldReadout() : MSubModule()
+MSubModuleACSReadout::MSubModuleACSReadout() : MSubModule()
 {
-  // Construct an instance of MSubModuleShieldReadout
+  // Construct an instance of MSubModuleACSReadout
 
-  m_Name = "DEE shield readout module";
+  m_Name = "DEE ACS readout module";
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MSubModuleShieldReadout::~MSubModuleShieldReadout()
+MSubModuleACSReadout::~MSubModuleACSReadout()
 {
-  // Delete this instance of MSubModuleShieldReadout
+  // Delete this instance of MSubModuleACSReadout
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldReadout::Initialize()
+bool MSubModuleACSReadout::Initialize()
 {
   // Initialize the module
 
-  if (ParseShieldReadoutFile() == false) {
-    if (g_Verbosity >= c_Error) cout << "ERROR: Failed to parse shield readout calibration file "
-                                    << m_ShieldEnergyCalibrationFileName << endl;
+  if (ParseACSReadoutFile() == false) {
+    if (g_Verbosity >= c_Error) cout << "ERROR: Failed to parse ACS readout calibration file "
+                                    << m_ACSEnergyCalibrationFileName << endl;
     return false;
   }
 
@@ -94,7 +94,7 @@ bool MSubModuleShieldReadout::Initialize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleShieldReadout::Clear()
+void MSubModuleACSReadout::Clear()
 {
   // Clear for the next event
 
@@ -105,9 +105,9 @@ void MSubModuleShieldReadout::Clear()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldReadout::AnalyzeEvent(MReadOutAssembly* Event)
+bool MSubModuleACSReadout::AnalyzeEvent(MReadOutAssembly* Event)
 {
-  // Convert each shield hit energy into the corresponding ADC value
+  // Convert each ACS hit energy into the corresponding ADC value
 
   std::list<MDEECrystalHit>& Hits = Event->GetDEECrystalHitListReference();
 
@@ -117,13 +117,13 @@ bool MSubModuleShieldReadout::AnalyzeEvent(MReadOutAssembly* Event)
     double ADC = GetADC(CrystalHit.m_Energy, CrystalHit.m_DetectorID, CrystalHit.m_CrystalID);
 
     if (ADC > m_MaxADCRange) {
-      if (g_Verbosity >= c_Warning) cout << "Shield ADC value above the maximum range defined as "
+      if (g_Verbosity >= c_Warning) cout << "ACS ADC value above the maximum range defined as "
                                           << m_MaxADCRange << endl;
       ADC = m_MaxADCRange;
     }
 
     if (ADC < 0.0) {
-      if (g_Verbosity >= c_Warning) cout << "Shield ADC value below 0, set to 0" << endl;
+      if (g_Verbosity >= c_Warning) cout << "ACS ADC value below 0, set to 0" << endl;
       ADC = 0.0;
     }
 
@@ -138,7 +138,7 @@ bool MSubModuleShieldReadout::AnalyzeEvent(MReadOutAssembly* Event)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleShieldReadout::Finalize()
+void MSubModuleACSReadout::Finalize()
 {
   // Finalize the analysis - do all cleanup, i.e., undo Initialize()
 
@@ -149,7 +149,7 @@ void MSubModuleShieldReadout::Finalize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-double MSubModuleShieldReadout::GetADC(double Energy,
+double MSubModuleACSReadout::GetADC(double Energy,
                                        const MString& DetectorID,
                                        unsigned int CrystalID)
 {
@@ -158,7 +158,7 @@ double MSubModuleShieldReadout::GetADC(double Energy,
 
   const auto CalibrationIterator = m_ADCCalibration.find(ReadOutElement);
   if (CalibrationIterator == m_ADCCalibration.end()) {
-    if (g_Verbosity >= c_Error) cout << "ERROR: Shield ADC calibration not found for detector "
+    if (g_Verbosity >= c_Error) cout << "ERROR: ACS ADC calibration not found for detector "
                                       << DetectorID << " and crystal " << CrystalID << endl;
     return 0.0;
   }
@@ -174,7 +174,7 @@ double MSubModuleShieldReadout::GetADC(double Energy,
                      ConstantCoefficient;
 
   if (g_Verbosity >= c_Info) {
-    cout << "DEE shield energy-to-ADC conversion:" << endl;
+    cout << "DEE ACS energy-to-ADC conversion:" << endl;
     cout << "Channel: " << DetectorID << "-" << CrystalID << endl;
     cout << "Energy: " << Energy << endl;
     cout << "ADC: " << ADC << endl;
@@ -187,20 +187,20 @@ double MSubModuleShieldReadout::GetADC(double Energy,
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldReadout::ParseShieldReadoutFile()
+bool MSubModuleACSReadout::ParseACSReadoutFile()
 {
 
   m_ADCCalibration.clear();
 
-  if (m_ShieldEnergyCalibrationFileName == "") {
-    if (g_Verbosity >= c_Error) cout << "ERROR: Shield readout calibration filename is empty." << endl;
+  if (m_ACSEnergyCalibrationFileName == "") {
+    if (g_Verbosity >= c_Error) cout << "ERROR: ACS readout calibration filename is empty." << endl;
     return false;
   }
 
-  // The shield readout calibration file is a comma-separated CSV file
+  // The ACS readout calibration file is a comma-separated CSV file
   MParser Parser(',');
-  if (Parser.Open(m_ShieldEnergyCalibrationFileName, MFile::c_Read) == false) {
-    if (g_Verbosity >= c_Error) cout << "Unable to open shield readout calibration file " << m_ShieldEnergyCalibrationFileName << endl;
+  if (Parser.Open(m_ACSEnergyCalibrationFileName, MFile::c_Read) == false) {
+    if (g_Verbosity >= c_Error) cout << "Unable to open ACS readout calibration file " << m_ACSEnergyCalibrationFileName << endl;
     return false;
   }
 
@@ -245,7 +245,7 @@ bool MSubModuleShieldReadout::ParseShieldReadoutFile()
     unsigned int CrystalID = ChannelTokenizer.GetTokenAtAsUnsignedInt(1);
 
     // ADC = a*Energy^2 + b*Energy + c
-    ShieldCalibration Calibration;
+    ACSCalibration Calibration;
     Calibration.m_QuadraticCoefficient = Parser.GetTokenizerAt(i)->GetTokenAtAsDouble(m_QuadraticCoefficientColumn);
     Calibration.m_LinearCoefficient = Parser.GetTokenizerAt(i)->GetTokenAtAsDouble(m_LinearCoefficientColumn);
     Calibration.m_ConstantCoefficient = Parser.GetTokenizerAt(i)->GetTokenAtAsDouble(m_ConstantCoefficientColumn);
@@ -254,7 +254,7 @@ bool MSubModuleShieldReadout::ParseShieldReadoutFile()
 
     if (m_ADCCalibration.find(ReadOutElement) != m_ADCCalibration.end()) {
       if (g_Verbosity >= c_Warning) {
-        cout << "WARNING: Duplicate shield calibration for detector " << DetectorID
+        cout << "WARNING: Duplicate ACS calibration for detector " << DetectorID
              << " and crystal " << CrystalID << " on line " << i
              << "; replacing previous entry" << endl;
       }
@@ -266,12 +266,12 @@ bool MSubModuleShieldReadout::ParseShieldReadoutFile()
   }
 
   if (Parsed == 0) {
-    if (g_Verbosity >= c_Error) cout << "ERROR: Parsed 0 valid calibration lines from " << m_ShieldEnergyCalibrationFileName << endl;
+    if (g_Verbosity >= c_Error) cout << "ERROR: Parsed 0 valid calibration lines from " << m_ACSEnergyCalibrationFileName << endl;
     return false;
   }
 
   if (Skipped > 0) {
-    if (g_Verbosity >= c_Warning) cout << "WARNING: Skipped " << Skipped << " line(s) while parsing " << m_ShieldEnergyCalibrationFileName << endl;
+    if (g_Verbosity >= c_Warning) cout << "WARNING: Skipped " << Skipped << " line(s) while parsing " << m_ACSEnergyCalibrationFileName << endl;
   }
 
   return true;
@@ -280,13 +280,13 @@ bool MSubModuleShieldReadout::ParseShieldReadoutFile()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldReadout::ReadXmlConfiguration(MXmlNode* Node)
+bool MSubModuleACSReadout::ReadXmlConfiguration(MXmlNode* Node)
 {
   // Read the configuration data from an XML node
 
-  MXmlNode* ShieldEnergyCalibrationFileName = Node->GetNode("ShieldEnergyCalibrationFileName");
-  if (ShieldEnergyCalibrationFileName != nullptr) {
-    m_ShieldEnergyCalibrationFileName = ShieldEnergyCalibrationFileName->GetValue();
+  MXmlNode* ACSEnergyCalibrationFileName = Node->GetNode("ACSEnergyCalibrationFileName");
+  if (ACSEnergyCalibrationFileName != nullptr) {
+    m_ACSEnergyCalibrationFileName = ACSEnergyCalibrationFileName->GetValue();
   }
 
   return true;
@@ -296,17 +296,17 @@ bool MSubModuleShieldReadout::ReadXmlConfiguration(MXmlNode* Node)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MXmlNode* MSubModuleShieldReadout::CreateXmlConfiguration(MXmlNode* Node)
+MXmlNode* MSubModuleACSReadout::CreateXmlConfiguration(MXmlNode* Node)
 {
   // Create an XML node tree from the configuration
 
-  new MXmlNode(Node, "ShieldEnergyCalibrationFileName", m_ShieldEnergyCalibrationFileName);
+  new MXmlNode(Node, "ACSEnergyCalibrationFileName", m_ACSEnergyCalibrationFileName);
 
   return Node;
 }
 
 
-// MSubModuleShieldReadout.cxx: the end...
+// MSubModuleACSReadout.cxx: the end...
 ////////////////////////////////////////////////////////////////////////////////
 
 

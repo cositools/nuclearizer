@@ -1,5 +1,5 @@
 /*
- * MSubModuleShieldReadout.h
+ * MSubModuleACSReadout.h
  *
  * Copyright (C) by Andreas Zoglauer, Valentina Fioretti.
  * All rights reserved.
@@ -9,8 +9,8 @@
  */
 
 
-#ifndef __MSubModuleShieldReadout__
-#define __MSubModuleShieldReadout__
+#ifndef __MSubModuleACSReadout__
+#define __MSubModuleACSReadout__
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -32,35 +32,35 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 
-class MSubModuleShieldReadout : public MSubModule
+class MSubModuleACSReadout : public MSubModule
 {
   // public interface:
  public:
   //! Default constructor
-  MSubModuleShieldReadout();
+  MSubModuleACSReadout();
 
   //! No copy constructor
-  MSubModuleShieldReadout(const MSubModuleShieldReadout&) = delete;
+  MSubModuleACSReadout(const MSubModuleACSReadout&) = delete;
   //! No copy assignment
-  MSubModuleShieldReadout& operator=(const MSubModuleShieldReadout&) = delete;
+  MSubModuleACSReadout& operator=(const MSubModuleACSReadout&) = delete;
   //! No move constructor
-  MSubModuleShieldReadout(MSubModuleShieldReadout&&) = delete;
+  MSubModuleACSReadout(MSubModuleACSReadout&&) = delete;
   //! No move assignment
-  MSubModuleShieldReadout& operator=(MSubModuleShieldReadout&&) = delete;
+  MSubModuleACSReadout& operator=(MSubModuleACSReadout&&) = delete;
 
   //! Default destructor
-  virtual ~MSubModuleShieldReadout();
+  virtual ~MSubModuleACSReadout();
 
-  //! Set the shield energy calibration file name
-  void SetShieldEnergyCalibrationFileName(const MString& FileName)
+  //! Set the ACS energy calibration file name
+  void SetACSEnergyCalibrationFileName(const MString& FileName)
   {
-    m_ShieldEnergyCalibrationFileName = FileName;
+    m_ACSEnergyCalibrationFileName = FileName;
   }
 
-  //! Return the shield energy calibration file name
-  MString GetShieldEnergyCalibrationFileName() const
+  //! Return the ACS energy calibration file name
+  MString GetACSEnergyCalibrationFileName() const
   {
-    return m_ShieldEnergyCalibrationFileName;
+    return m_ACSEnergyCalibrationFileName;
   }
 
   //! Initialize the module
@@ -69,7 +69,7 @@ class MSubModuleShieldReadout : public MSubModule
   //! Clear event data from the module
   virtual void Clear();
 
-  //! Convert the shield hit energies into ADC values
+  //! Convert the ACS hit energies into ADC values
   virtual bool AnalyzeEvent(MReadOutAssembly* Event);
 
   //! Finalize the module
@@ -83,8 +83,8 @@ class MSubModuleShieldReadout : public MSubModule
 
   // protected methods:
  protected:
-  //! Read and parse the shield readout calibration CSV file
-  bool ParseShieldReadoutFile();
+  //! Read and parse the ACS readout calibration CSV file
+  bool ParseACSReadoutFile();
 
   //! Compute ADC from the calibration ADC = A*Energy^2 + B*Energy + C
   double GetADC(double Energy, const MString& DetectorID, unsigned int CrystalID);
@@ -95,13 +95,13 @@ class MSubModuleShieldReadout : public MSubModule
 
   // protected members:
  protected:
-  //! Shield readout calibration file name
-  MString m_ShieldEnergyCalibrationFileName;
+  //! ACS readout calibration file name
+  MString m_ACSEnergyCalibrationFileName;
 
   // private members:
  private:
   //! Calibration data for ADC = A*Energy^2 + B*Energy + C
-  struct ShieldCalibration
+  struct ACSCalibration
   {
     //! Quadratic coefficient A
     double m_QuadraticCoefficient = 0.0;
@@ -112,9 +112,9 @@ class MSubModuleShieldReadout : public MSubModule
   };
 
   //! Calibration indexed by crystal-only MReadOutElementVoxel3D keys (detector ID + crystal ID)
-  std::map<MReadOutElementVoxel3D, ShieldCalibration> m_ADCCalibration;
+  std::map<MReadOutElementVoxel3D, ACSCalibration> m_ADCCalibration;
 
-  //! Number of columns expected in the NRL shield calibration CSV
+  //! Number of columns expected in the NRL ACS calibration CSV
   static constexpr unsigned int m_NumberOfCSVColumns = 16;
 
   //! CSV column containing the detector/crystal identifier
@@ -136,7 +136,7 @@ class MSubModuleShieldReadout : public MSubModule
 
 #ifdef ___CLING___
  public:
-  ClassDef(MSubModuleShieldReadout, 0) // no description
+  ClassDef(MSubModuleACSReadout, 0) // no description
 #endif
 
 };

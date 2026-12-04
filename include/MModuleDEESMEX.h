@@ -28,8 +28,8 @@
 #include "MModule.h"
 #include "MSubModuleDEEIntake.h"
 #include "MSubModuleRandomCoincidence.h"
-#include "MSubModuleShieldEnergyCorrection.h"
-#include "MSubModuleShieldReadout.h"
+#include "MSubModuleACSEnergyCorrection.h"
+#include "MSubModuleACSReadout.h"
 #include "MSubModuleShieldTrigger.h"
 #include "MSubModuleChargeTransport.h"
 #include "MSubModuleStripReadout.h"
@@ -143,26 +143,26 @@ class MModuleDEESMEX : public MModule
   }
 
 
-  //! Set shield energy correction file name
-  void SetShieldEnergyCorrectionFileName(const MString& FileName)
+  //! Set ACS energy correction file name
+  void SetACSEnergyCorrectionFileName(const MString& FileName)
   {
-    m_ShieldEnergyCorrection.SetShieldEnergyCorrectionFileName(FileName);
+    m_ACSEnergyCorrection.SetACSEnergyCorrectionFileName(FileName);
   }
-  //! Get shield energy correction file name
-  MString GetShieldEnergyCorrectionFileName() const
+  //! Get ACS energy correction file name
+  MString GetACSEnergyCorrectionFileName() const
   {
-    return m_ShieldEnergyCorrection.GetShieldEnergyCorrectionFileName();
+    return m_ACSEnergyCorrection.GetACSEnergyCorrectionFileName();
   }
 
-  //! Set shield energy calibration file name
-  void SetShieldEnergyCalibrationFileName(const MString& FileName)
+  //! Set ACS energy calibration file name
+  void SetACSEnergyCalibrationFileName(const MString& FileName)
   {
-    m_ShieldReadout.SetShieldEnergyCalibrationFileName(FileName);
+    m_ACSReadout.SetACSEnergyCalibrationFileName(FileName);
   }
-  //! Get shield energy calibration file name
-  MString GetShieldEnergyCalibrationFileName() const
+  //! Get ACS energy calibration file name
+  MString GetACSEnergyCalibrationFileName() const
   {
-    return m_ShieldReadout.GetShieldEnergyCalibrationFileName();
+    return m_ACSReadout.GetACSEnergyCalibrationFileName();
   }
     
   //! Set hardware threshold file name
@@ -217,11 +217,11 @@ class MModuleDEESMEX : public MModule
   //! The sub module handling the intake of the sim data into the event
   MSubModuleDEEIntake m_Intake;
 
-  //! The sub module handling the shield energy correction
-  MSubModuleShieldEnergyCorrection m_ShieldEnergyCorrection;
+  //! The sub module handling the ACS energy correction
+  MSubModuleACSEnergyCorrection m_ACSEnergyCorrection;
 
-  //! The sub module handling the shield readout
-  MSubModuleShieldReadout m_ShieldReadout;
+  //! The sub module handling the ACS readout
+  MSubModuleACSReadout m_ACSReadout;
 
   //! The sub module handling the shield deadtime and veto
   MSubModuleShieldTrigger m_ShieldTrigger;
