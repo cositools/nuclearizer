@@ -158,18 +158,18 @@ void MGUIOptionsDEESMEX::Create()
   m_OptionsFrame->AddFrame(m_StripMapFileSelector, LabelLayout);
 
   // shield energy correction file
-  m_ShieldEnergyCorrectionFileSelector = new MGUIEFileSelector(m_OptionsFrame,
-                                                               "Please select an energy correction file for the Shield DEE:",
-                                                               dynamic_cast<MModuleDEESMEX*>(m_Module)->GetShieldEnergyCorrectionFileName());
-  m_ShieldEnergyCorrectionFileSelector->SetFileType("Shield DEE energy correction file", "*.csv");
-  m_OptionsFrame->AddFrame(m_ShieldEnergyCorrectionFileSelector, LabelLayout);
+  m_ACSEnergyCorrectionFileSelector = new MGUIEFileSelector(m_OptionsFrame,
+                                                               "Please select an energy correction file for the ACS DEE:",
+                                                               dynamic_cast<MModuleDEESMEX*>(m_Module)->GetACSEnergyCorrectionFileName());
+  m_ACSEnergyCorrectionFileSelector->SetFileType("ACS DEE energy correction file", "*.csv");
+  m_OptionsFrame->AddFrame(m_ACSEnergyCorrectionFileSelector, LabelLayout);
 
-  // shield energy calibration file
-  m_ShieldEnergyCalibrationFileSelector = new MGUIEFileSelector(m_OptionsFrame,
-                                                                   "Please select an energy calibration file for the Shield DEE Readout:",
-                                                                   dynamic_cast<MModuleDEESMEX*>(m_Module)->GetShieldEnergyCalibrationFileName());
-  m_ShieldEnergyCalibrationFileSelector->SetFileType("Shield DEE Readout energy calibration file", "*.csv");
-  m_OptionsFrame->AddFrame(m_ShieldEnergyCalibrationFileSelector, LabelLayout);
+  // ACS energy calibration file
+  m_ACSEnergyCalibrationFileSelector = new MGUIEFileSelector(m_OptionsFrame,
+                                                                   "Please select an energy calibration file for the ACS DEE Readout:",
+                                                                   dynamic_cast<MModuleDEESMEX*>(m_Module)->GetACSEnergyCalibrationFileName());
+  m_ACSEnergyCalibrationFileSelector->SetFileType("ACS DEE Readout energy calibration file", "*.csv");
+  m_OptionsFrame->AddFrame(m_ACSEnergyCalibrationFileSelector, LabelLayout);
 
   /*
   m_ApplyFudgeFactorSelector = new TGCheckButton(m_OptionsFrame, "Apply fudge factor to better match fluxes", 1);
@@ -221,9 +221,9 @@ bool MGUIOptionsDEESMEX::OnApply()
 {
   // Modify this to store the data in the module!
 
-  // Shield options:
-  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetShieldEnergyCorrectionFileName(m_ShieldEnergyCorrectionFileSelector->GetFileName());
-  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetShieldEnergyCalibrationFileName(m_ShieldEnergyCalibrationFileSelector->GetFileName());
+  // ACS options:
+  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetACSEnergyCorrectionFileName(m_ACSEnergyCorrectionFileSelector->GetFileName());
+  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetACSEnergyCalibrationFileName(m_ACSEnergyCalibrationFileSelector->GetFileName());
   
   // GeD options:
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetEnergyCalibrationFileName(m_EnergyCalibrationFileSelector->GetFileName());

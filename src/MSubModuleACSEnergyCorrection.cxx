@@ -1,5 +1,5 @@
 /*
- * MSubModuleShieldEnergyCorrection.cxx
+ * MSubModuleACSEnergyCorrection.cxx
  *
  *
  * Copyright (C) by Andreas Zoglauer, Valentina Fioretti.
@@ -18,13 +18,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-// MSubModuleShieldEnergyCorrection
+// MSubModuleACSEnergyCorrection
 //
 ////////////////////////////////////////////////////////////////////////////////
 
 
 // Include the header:
-#include "MSubModuleShieldEnergyCorrection.h"
+#include "MSubModuleACSEnergyCorrection.h"
 
 // Standard libs:
 
@@ -39,45 +39,45 @@
 
 
 #ifdef ___CLING___
-ClassImp(MSubModuleShieldEnergyCorrection)
+ClassImp(MSubModuleACSEnergyCorrection)
 #endif
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MSubModuleShieldEnergyCorrection::MSubModuleShieldEnergyCorrection()
+MSubModuleACSEnergyCorrection::MSubModuleACSEnergyCorrection()
     : MSubModule()
 {
-  // Construct an instance of MSubModuleShieldEnergyCorrection
+  // Construct an instance of MSubModuleACSEnergyCorrection
 
-  m_Name = "DEE shield energy correction module";
-  m_ShieldEnergyCorrectionFileName = "";
+  m_Name = "DEE ACS energy correction module";
+  m_ACSEnergyCorrectionFileName = "";
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MSubModuleShieldEnergyCorrection::~MSubModuleShieldEnergyCorrection()
+MSubModuleACSEnergyCorrection::~MSubModuleACSEnergyCorrection()
 {
-  //! Delete this instance of MSubModuleShieldEnergyCorrection
+  //! Delete this instance of MSubModuleACSEnergyCorrection
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldEnergyCorrection::Initialize()
+bool MSubModuleACSEnergyCorrection::Initialize()
 {
   // Initialize the module
   m_Centroid.clear();
   m_FWHM.clear();
 
-  //! load shield energy correction file
-  if (ParseShieldEnergyCorrectionFile() == false) {
+  //! load ACS energy correction file
+  if (ParseACSEnergyCorrectionFile() == false) {
     if (g_Verbosity >= c_Error) {
-      cout << "ERROR: Failed to parse shield energy correction file " << m_ShieldEnergyCorrectionFileName << endl;
+      cout << "ERROR: Failed to parse ACS energy correction file " << m_ACSEnergyCorrectionFileName << endl;
     }
     return false;
   }
@@ -89,7 +89,7 @@ bool MSubModuleShieldEnergyCorrection::Initialize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleShieldEnergyCorrection::Clear()
+void MSubModuleACSEnergyCorrection::Clear()
 {
   //! Clear for the next event
 
@@ -100,7 +100,7 @@ void MSubModuleShieldEnergyCorrection::Clear()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldEnergyCorrection::AnalyzeEvent(MReadOutAssembly* Event)
+bool MSubModuleACSEnergyCorrection::AnalyzeEvent(MReadOutAssembly* Event)
 {
   //! Main data analysis routine, which updates the event to a new level
 
@@ -111,9 +111,9 @@ bool MSubModuleShieldEnergyCorrection::AnalyzeEvent(MReadOutAssembly* Event)
     return false;
   }
 
-  // DEE shield energy correction: for each voxel of the shield crystal, the deposited energy is corrected following a gaussian distribution.
+  // DEE ACS energy correction: for each voxel of the ACS crystal, the deposited energy is corrected following a gaussian distribution.
   // The energy centroid and the FWHM are computed with the formulas in Ciabattoni et al. 2025, using the parameters
-  // of the voxel, defined in the shield energy correction file. Each voxel has different parameters.
+  // of the voxel, defined in the ACS energy correction file. Each voxel has different parameters.
   // Cosima already sums the deposits in the same voxel, thus each hit is one voxel. Each voxel is corrected individually,
   // since the parameters were derived for single energy deposits:
   // offset and noise are applied once per voxel, and the corrected energies are summed per crystal afterwards
@@ -134,39 +134,39 @@ bool MSubModuleShieldEnergyCorrection::AnalyzeEvent(MReadOutAssembly* Event)
 
     MVector VoxelInDetector = CH.m_VoxelInDetector;
 
-    const double ShieldCorrectedCentroid = NoiseShieldEnergyCentroid(SimulatedEnergy, DetectorID, CrystalID, VoxelInDetector[0], VoxelInDetector[1], VoxelInDetector[2]);
-    const double ShieldFWHMValue = NoiseShieldEnergyFWHM(SimulatedEnergy, DetectorID, CrystalID, VoxelInDetector[0], VoxelInDetector[1], VoxelInDetector[2]);
+    const double ACSCorrectedCentroid = NoiseACSEnergyCentroid(SimulatedEnergy, DetectorID, CrystalID, VoxelInDetector[0], VoxelInDetector[1], VoxelInDetector[2]);
+    const double ACSFWHMValue = NoiseACSEnergyFWHM(SimulatedEnergy, DetectorID, CrystalID, VoxelInDetector[0], VoxelInDetector[1], VoxelInDetector[2]);
 
     // If FWHM not available or invalid, apply default value
     // default value, in keV, for the sigma of the gaussian noise if FWHM is not available or invalid
     const double SigmaNoiseDefault = 10;
     double CorrectedEnergyDefault = 0;
-    if (ShieldFWHMValue <= 0) {
+    if (ACSFWHMValue <= 0) {
       if (g_Verbosity >= c_Warning) {
-        cout << "WARNING: Non-positive FWHM (" << ShieldFWHMValue << ") for DetectorID = " << DetectorID << " CrystalID = " << CrystalID << " Voxel_ID = " << VoxelInDetector[0] << "," << VoxelInDetector[1] << "," << VoxelInDetector[2] << " -> applying default" << endl;
+        cout << "WARNING: Non-positive FWHM (" << ACSFWHMValue << ") for DetectorID = " << DetectorID << " CrystalID = " << CrystalID << " Voxel_ID = " << VoxelInDetector[0] << "," << VoxelInDetector[1] << "," << VoxelInDetector[2] << " -> applying default" << endl;
       }
       CorrectedEnergyDefault = gRandom->Gaus(SimulatedEnergy, SigmaNoiseDefault);
       CH.m_Energy = CorrectedEnergyDefault;
       continue;
     }
 
-    double ShieldSigma = ShieldFWHMValue / FWHM_TO_SIGMA;
-    double CorrectedEnergy = gRandom->Gaus(ShieldCorrectedCentroid, ShieldSigma);
+    double ACSSigma = ACSFWHMValue / FWHM_TO_SIGMA;
+    double CorrectedEnergy = gRandom->Gaus(ACSCorrectedCentroid, ACSSigma);
 
     if (CorrectedEnergy < 0) {
       if (g_Verbosity >= c_Warning) {
-        cout << "WARNING: Corrected energy negative (" << CorrectedEnergy << ") from centroid = " << ShieldCorrectedCentroid << " sigma=" << ShieldSigma << " -> setting to 0 keV" << endl;
+        cout << "WARNING: Corrected energy negative (" << CorrectedEnergy << ") from centroid = " << ACSCorrectedCentroid << " sigma=" << ACSSigma << " -> setting to 0 keV" << endl;
       }
       CH.m_Energy = 0.0;
       continue;
     }
 
     if (g_Verbosity >= c_Info) {
-      cout << "DEE shield energy correction:" << endl;
+      cout << "DEE ACS energy correction:" << endl;
       cout << "DetectorID: " << DetectorID << " CrystalID: " << CrystalID << " Voxel_ID: " << VoxelInDetector << endl;
       cout << "Simulated energy: " << SimulatedEnergy << endl;
-      cout << "Correction FWHM: " << ShieldFWHMValue << endl;
-      cout << "Correction centroid: " << ShieldCorrectedCentroid << endl;
+      cout << "Correction FWHM: " << ACSFWHMValue << endl;
+      cout << "Correction centroid: " << ACSCorrectedCentroid << endl;
       cout << "Corrected energy: " << CorrectedEnergy << endl;
     }
 
@@ -174,7 +174,7 @@ bool MSubModuleShieldEnergyCorrection::AnalyzeEvent(MReadOutAssembly* Event)
   }
 
   // Merge hits:
-  // The shield is read out per crystal, thus the corrected energies of all voxels of the same crystal are summed.
+  // The ACS is read out per crystal, thus the corrected energies of all voxels of the same crystal are summed.
   // The simulated energies are summed and the simulated origins of all hits are kept, the merged hit becomes crystal-only.
   // Voxel, position and hit index of the simulated deposit can't be summed: they remain those of the first hit.
   for (auto IterCH1 = Hits.begin(); IterCH1 != Hits.end(); ++IterCH1) {
@@ -199,7 +199,7 @@ bool MSubModuleShieldEnergyCorrection::AnalyzeEvent(MReadOutAssembly* Event)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleShieldEnergyCorrection::Finalize()
+void MSubModuleACSEnergyCorrection::Finalize()
 {
   //! Finalize the analysis - do all cleanup, i.e., undo Initialize()
   m_Centroid.clear();
@@ -209,7 +209,7 @@ void MSubModuleShieldEnergyCorrection::Finalize()
 }
 
 //! centroid and fwhm for the gaussian noise
-double MSubModuleShieldEnergyCorrection::NoiseShieldEnergyCentroid(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID)
+double MSubModuleACSEnergyCorrection::NoiseACSEnergyCentroid(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID)
 {
 
   MReadOutElementVoxel3D hit_V;
@@ -234,7 +234,7 @@ double MSubModuleShieldEnergyCorrection::NoiseShieldEnergyCentroid(double Energy
     }
   } else {
       if (g_Verbosity >= c_Error) {
-          cout << "ERROR: Centroid correction not found for shield " << DetectorID << ", " << CrystalID << " and voxel (" << VoxelXID << "," << VoxelYID << "," << VoxelZID << ")" << endl;
+          cout << "ERROR: Centroid correction not found for ACS " << DetectorID << ", " << CrystalID << " and voxel (" << VoxelXID << "," << VoxelYID << "," << VoxelZID << ")" << endl;
       }
       return Energy;
   }
@@ -242,7 +242,7 @@ double MSubModuleShieldEnergyCorrection::NoiseShieldEnergyCentroid(double Energy
   return CorrectedCentroid;
 }
 
-double MSubModuleShieldEnergyCorrection::NoiseShieldEnergyFWHM(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID)
+double MSubModuleACSEnergyCorrection::NoiseACSEnergyFWHM(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID)
 {
 
   MReadOutElementVoxel3D hit_V;
@@ -271,7 +271,7 @@ double MSubModuleShieldEnergyCorrection::NoiseShieldEnergyFWHM(double Energy, MS
     FWHM_value = GaussFWHM->Eval(Energy); 
   } else {
       if (g_Verbosity >= c_Error) {
-          cout << "ERROR: FWHM correction not found for shield " << DetectorID << ", " << CrystalID << " and voxel (" << VoxelXID << "," << VoxelYID << "," << VoxelZID << ")" << endl;
+          cout << "ERROR: FWHM correction not found for ACS " << DetectorID << ", " << CrystalID << " and voxel (" << VoxelXID << "," << VoxelYID << "," << VoxelZID << ")" << endl;
       }
       return FWHMNoiseDefault;
   }
@@ -280,17 +280,17 @@ double MSubModuleShieldEnergyCorrection::NoiseShieldEnergyFWHM(double Energy, MS
   return FWHM_value;
 }
 
-bool MSubModuleShieldEnergyCorrection::ParseShieldEnergyCorrectionFile()
+bool MSubModuleACSEnergyCorrection::ParseACSEnergyCorrectionFile()
 {
 
-  if (m_ShieldEnergyCorrectionFileName == "") {
-    if (g_Verbosity >= c_Error) cout << "ERROR: Shield energy correction filename is empty." << endl;
+  if (m_ACSEnergyCorrectionFileName == "") {
+    if (g_Verbosity >= c_Error) cout << "ERROR: ACS energy correction filename is empty." << endl;
     return false;
   }
 
   MParser Parser;
-  if (Parser.Open(m_ShieldEnergyCorrectionFileName, MFile::c_Read) == false) {
-    if (g_Verbosity >= c_Error) cout << "Unable to open shield energy correction file " << m_ShieldEnergyCorrectionFileName << endl;
+  if (Parser.Open(m_ACSEnergyCorrectionFileName, MFile::c_Read) == false) {
+    if (g_Verbosity >= c_Error) cout << "Unable to open ACS energy correction file " << m_ACSEnergyCorrectionFileName << endl;
     return false;
   }
 
@@ -314,7 +314,7 @@ bool MSubModuleShieldEnergyCorrection::ParseShieldEnergyCorrectionFile()
       continue;
     } // this shouldn't happen but just in case
 
-    // For each voxel of the shield crystal, the deposited energy is corrected generating a random energy correction following a gaussian distribution. The energy centroid and the fwhm can be computed from the parameters below (Ciabattoni et al. 2025)
+    // For each voxel of the ACS crystal, the deposited energy is corrected generating a random energy correction following a gaussian distribution. The energy centroid and the fwhm can be computed from the parameters below (Ciabattoni et al. 2025)
 
     // Detector ID
     MString DetectorID = Parser.GetTokenizerAt(i)->GetTokenAtAsString(0);
@@ -360,12 +360,12 @@ bool MSubModuleShieldEnergyCorrection::ParseShieldEnergyCorrectionFile()
   }
 
   if (Parsed == 0) {
-    if (g_Verbosity >= c_Error) cout << "ERROR: Parsed 0 valid correction lines from " << m_ShieldEnergyCorrectionFileName << endl;
+    if (g_Verbosity >= c_Error) cout << "ERROR: Parsed 0 valid correction lines from " << m_ACSEnergyCorrectionFileName << endl;
     return false;
   }
 
   if (Skipped > 0) {
-    if (g_Verbosity >= c_Warning) cout << "WARNING: Skipped " << Skipped << " line(s) while parsing " << m_ShieldEnergyCorrectionFileName << endl;
+    if (g_Verbosity >= c_Warning) cout << "WARNING: Skipped " << Skipped << " line(s) while parsing " << m_ACSEnergyCorrectionFileName << endl;
   }
 
   return true;
@@ -374,13 +374,13 @@ bool MSubModuleShieldEnergyCorrection::ParseShieldEnergyCorrectionFile()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldEnergyCorrection::ReadXmlConfiguration(MXmlNode* Node)
+bool MSubModuleACSEnergyCorrection::ReadXmlConfiguration(MXmlNode* Node)
 {
   //! Read the configuration data from an XML node
 
-  MXmlNode* ShieldEnergyCorrectionFileName = Node->GetNode("ShieldEnergyCorrectionFileName");
-  if (ShieldEnergyCorrectionFileName != nullptr) {
-    m_ShieldEnergyCorrectionFileName = ShieldEnergyCorrectionFileName->GetValue();
+  MXmlNode* ACSEnergyCorrectionFileName = Node->GetNode("ACSEnergyCorrectionFileName");
+  if (ACSEnergyCorrectionFileName != nullptr) {
+    m_ACSEnergyCorrectionFileName = ACSEnergyCorrectionFileName->GetValue();
   }
 
 
@@ -391,16 +391,16 @@ bool MSubModuleShieldEnergyCorrection::ReadXmlConfiguration(MXmlNode* Node)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MXmlNode* MSubModuleShieldEnergyCorrection::CreateXmlConfiguration(MXmlNode* Node)
+MXmlNode* MSubModuleACSEnergyCorrection::CreateXmlConfiguration(MXmlNode* Node)
 {
   //! Create an XML node tree from the configuration
 
-  new MXmlNode(Node, "ShieldEnergyCorrectionFileName", m_ShieldEnergyCorrectionFileName);
+  new MXmlNode(Node, "ACSEnergyCorrectionFileName", m_ACSEnergyCorrectionFileName);
 
 
   return Node;
 }
 
 
-// MSubModuleShieldEnergyCorrection.cxx: the end...
+// MSubModuleACSEnergyCorrection.cxx: the end...
 ////////////////////////////////////////////////////////////////////////////////

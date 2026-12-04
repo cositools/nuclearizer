@@ -127,8 +127,8 @@ bool MModuleDEESMEX::Initialize()
   // Each Initialize() should handle its own error messaging
   if (m_Intake.Initialize() == false) return false;
   if (m_RandomCoincidence.Initialize() == false) return false;
-  if (m_ShieldEnergyCorrection.Initialize() == false) return false;
-  if (m_ShieldReadout.Initialize() == false) return false;
+  if (m_ACSEnergyCorrection.Initialize() == false) return false;
+  if (m_ACSReadout.Initialize() == false) return false;
   if (m_ShieldTrigger.Initialize() == false) return false;
   if (m_ChargeTransport.Initialize() == false) return false;
   if (m_StripReadoutNoise.Initialize() == false) return false;
@@ -168,17 +168,17 @@ bool MModuleDEESMEX::AnalyzeEvent(MReadOutAssembly* Event)
   // Need to check if we are still in random coincidence time
 
   // Step (4): Handle the effect of the light transport to the SiPMs as an energy correction
-  m_ShieldEnergyCorrection.Clear();
-  m_ShieldEnergyCorrection.AnalyzeEvent(Event);
+  m_ACSEnergyCorrection.Clear();
+  m_ACSEnergyCorrection.AnalyzeEvent(Event);
 
 
   // Step (5): Handle the shield readout: Energy to ADCs and thresholds
-  m_ShieldReadout.Clear();
-  m_ShieldReadout.AnalyzeEvent(Event);
+  m_ACSReadout.Clear();
+  m_ACSReadout.AnalyzeEvent(Event);
 
 
-  bool HasShieldHit = Event->GetDEECrystalHitListReference().empty() == false;
-  if (HasShieldHit == true && Event->GetTimeUTC() < m_ShieldTrigger.GetShieldDeadTimeEnd()) {
+  bool HasACSHit = Event->GetDEECrystalHitListReference().empty() == false;
+  if (HasACSHit == true && Event->GetTimeUTC() < m_ShieldTrigger.GetShieldDeadTimeEnd()) {
     Event->GetDEECrystalHitListReference().clear();
   }
 
@@ -199,7 +199,7 @@ bool MModuleDEESMEX::AnalyzeEvent(MReadOutAssembly* Event)
   bool HasStripHit = Event->GetDEEStripHitLVListReference().empty() == false ||
                      Event->GetDEEStripHitHVListReference().empty() == false;
   if (HasStripHit == true && Event->GetTimeUTC() < m_StripTrigger.GetStripDeadTimeEnd()) {
-    // Strip/GeD deadtime only gates the strip path. Shield processing above still runs.
+    // Strip/GeD deadtime only gates the strip path. ACS processing above still runs.
     return true;
   }
 
@@ -255,8 +255,8 @@ void MModuleDEESMEX::Finalize()
   
   m_Intake.Finalize();
   m_RandomCoincidence.Finalize();
-  m_ShieldEnergyCorrection.Finalize();
-  m_ShieldReadout.Finalize();
+  m_ACSEnergyCorrection.Finalize();
+  m_ACSReadout.Finalize();
   m_ShieldTrigger.Finalize();
   m_ChargeTransport.Finalize();
   m_StripReadout.Finalize();
@@ -291,8 +291,8 @@ bool MModuleDEESMEX::ReadXmlConfiguration(MXmlNode* Node)
 
   m_Intake.ReadXmlConfiguration(Node);
   m_RandomCoincidence.ReadXmlConfiguration(Node);
-  m_ShieldEnergyCorrection.ReadXmlConfiguration(Node);
-  m_ShieldReadout.ReadXmlConfiguration(Node);
+  m_ACSEnergyCorrection.ReadXmlConfiguration(Node);
+  m_ACSReadout.ReadXmlConfiguration(Node);
   m_ShieldTrigger.ReadXmlConfiguration(Node);
   m_ChargeTransport.ReadXmlConfiguration(Node);
   m_StripReadout.ReadXmlConfiguration(Node);
@@ -351,8 +351,8 @@ MXmlNode* MModuleDEESMEX::CreateXmlConfiguration()
   MXmlNode* Node = new MXmlNode(0, m_XmlTag);
   m_Intake.CreateXmlConfiguration(Node);
   m_RandomCoincidence.CreateXmlConfiguration(Node);
-  m_ShieldEnergyCorrection.CreateXmlConfiguration(Node);
-  m_ShieldReadout.CreateXmlConfiguration(Node);
+  m_ACSEnergyCorrection.CreateXmlConfiguration(Node);
+  m_ACSReadout.CreateXmlConfiguration(Node);
   m_ShieldTrigger.CreateXmlConfiguration(Node);
   m_ChargeTransport.CreateXmlConfiguration(Node);
   m_StripReadout.CreateXmlConfiguration(Node);

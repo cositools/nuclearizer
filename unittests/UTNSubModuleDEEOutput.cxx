@@ -184,7 +184,7 @@ bool UTNSubModuleDEEOutput::TestCrystalHits()
     Passed = Evaluate("AnalyzeEvent()", "one crystal hit", "The detector ID is converted", E.GetCrystalHit(0)->GetDetectorID(), MString("X0")) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "one crystal hit", "The crystal ID is converted", E.GetCrystalHit(0)->GetCrystalID(), 3u) && Passed;
     MCrystalHit* CH = E.GetCrystalHit(0);
-    // The shield is read out per crystal, thus the voxel does not reach the crystal hit
+    // The ACS is read out per crystal, thus the voxel does not reach the crystal hit
     Passed = EvaluateTrue("AnalyzeEvent()", "one crystal hit", "The read-out element of the crystal hit is crystal-only", CH->GetReadOutElement()->IsCrystalOnly()) && Passed;
     Passed = EvaluateNear("AnalyzeEvent()", "one crystal hit", "The energy is converted", CH->GetEnergy(), 250.0, 1e-12) && Passed;
     Passed = EvaluateNear("AnalyzeEvent()", "one crystal hit", "The ADC value is converted", CH->GetADCUnits(), 1234.0, 1e-12) && Passed;

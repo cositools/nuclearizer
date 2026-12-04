@@ -1,5 +1,5 @@
 /*
- * MSubModuleShieldEnergyCorrection.h
+ * MSubModuleACSEnergyCorrection.h
  *
  * Copyright (C) by Andreas Zoglauer, Valentina Fioretti.
  * All rights reserved.
@@ -9,8 +9,8 @@
  */
 
 
-#ifndef __MSubModuleShieldEnergyCorrection__
-#define __MSubModuleShieldEnergyCorrection__
+#ifndef __MSubModuleACSEnergyCorrection__
+#define __MSubModuleACSEnergyCorrection__
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -33,7 +33,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 
-class MSubModuleShieldEnergyCorrection : public MSubModule
+class MSubModuleACSEnergyCorrection : public MSubModule
 {
   // public interface:
  public:
@@ -42,29 +42,29 @@ class MSubModuleShieldEnergyCorrection : public MSubModule
   static inline constexpr double FWHM_TO_SIGMA = 2.354820045;
   
   //! Default constructor
-  MSubModuleShieldEnergyCorrection();
+  MSubModuleACSEnergyCorrection();
 
   //! No copy constructor
-  MSubModuleShieldEnergyCorrection(const MSubModuleShieldEnergyCorrection&) = delete;
+  MSubModuleACSEnergyCorrection(const MSubModuleACSEnergyCorrection&) = delete;
   //! No copy assignment
-  MSubModuleShieldEnergyCorrection& operator=(const MSubModuleShieldEnergyCorrection&) = delete;
+  MSubModuleACSEnergyCorrection& operator=(const MSubModuleACSEnergyCorrection&) = delete;
   //! No move constructors
-  MSubModuleShieldEnergyCorrection(MSubModuleShieldEnergyCorrection&&) = delete;
+  MSubModuleACSEnergyCorrection(MSubModuleACSEnergyCorrection&&) = delete;
   //! No move operators
-  MSubModuleShieldEnergyCorrection& operator=(MSubModuleShieldEnergyCorrection&&) = delete;
+  MSubModuleACSEnergyCorrection& operator=(MSubModuleACSEnergyCorrection&&) = delete;
 
   //! Default destructor
-  virtual ~MSubModuleShieldEnergyCorrection();
+  virtual ~MSubModuleACSEnergyCorrection();
 
-  //! Set shield energy correction file name
-  void SetShieldEnergyCorrectionFileName(const MString& FileName)
+  //! Set ACS energy correction file name
+  void SetACSEnergyCorrectionFileName(const MString& FileName)
   {
-    m_ShieldEnergyCorrectionFileName = FileName;
+    m_ACSEnergyCorrectionFileName = FileName;
   }
-  //! Get shield energy correction file name
-  MString GetShieldEnergyCorrectionFileName() const
+  //! Get ACS energy correction file name
+  MString GetACSEnergyCorrectionFileName() const
   {
-    return m_ShieldEnergyCorrectionFileName;
+    return m_ACSEnergyCorrectionFileName;
   }
 
   //! Initialize the module
@@ -87,18 +87,18 @@ class MSubModuleShieldEnergyCorrection : public MSubModule
 
   // protected methods:
  protected:
-  //! Read in and parse the Shield energy correction file (fwhm and centroid)
-  bool ParseShieldEnergyCorrectionFile();
-  //! noise shield energy
-  double NoiseShieldEnergyCentroid(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID);
-  double NoiseShieldEnergyFWHM(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID);
+  //! Read in and parse the ACS energy correction file (fwhm and centroid)
+  bool ParseACSEnergyCorrectionFile();
+  //! noise ACS energy
+  double NoiseACSEnergyCentroid(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID);
+  double NoiseACSEnergyFWHM(double Energy, MString DetectorID, int CrystalID, int VoxelXID, int VoxelYID, int VoxelZID);
 
   // private methods:
  private:
   // protected members:
  protected:
-  //! Shield energy correction file name
-  MString m_ShieldEnergyCorrectionFileName;
+  //! ACS energy correction file name
+  MString m_ACSEnergyCorrectionFileName;
 
   // private members:
  private:
@@ -108,7 +108,7 @@ class MSubModuleShieldEnergyCorrection : public MSubModule
 
 #ifdef ___CLING___
  public:
-  ClassDef(MSubModuleShieldEnergyCorrection, 0) // no description
+  ClassDef(MSubModuleACSEnergyCorrection, 0) // no description
 #endif
 };
 
