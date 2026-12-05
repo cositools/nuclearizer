@@ -27,6 +27,9 @@
 #include "MModuleTrappingCorrection.h"
 
 // Standard libs:
+#include <algorithm>
+#include <numeric>
+#include <set>
 
 // ROOT libs:
 #include "TMath.h"
@@ -143,9 +146,13 @@ void MModuleTrappingCorrection::CreateExpos()
 
 bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event) 
 {
-  if (Event->GetGuardRingVeto() || m_DetectorParamMap.empty()) {
-    return false;
-  } 
+  if (Event->GetGuardRingVeto()) {
+    Event->SetAnalysisProgress(MAssembly::c_TrappingCorrection);
+    return true;
+  }
+
+  // Track which strips have been corrected, since a strip can be shared between multiple hits
+  std::set<MStripHit*> CorrectedStripHits;
 
   for (unsigned int i = 0; i < Event->GetNHits(); ++i) {
     MHit* H = Event->GetHit(i);
@@ -176,7 +183,8 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
     MStripHit* HVSH = m_DepthCalibration->GetDominantStrip(HVStrips, HVEnergyFraction); 
   
     // --- Low Voltage (LV) Side ---
-    if (LVSH != nullptr) {
+
+    if (LVSH != nullptr && CorrectedStripHits.insert(LVSH).second == true) {
       int detID = LVSH->GetDetectorID();
       // Iterate through detector param map to look up pre-loaded parameters for this detector
       auto it = m_DetectorParamMap.find(detID);
@@ -186,9 +194,9 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         // Access the parameter data once the iterator is fixed
         const DetectorTrappingData& detData = it->second;
 
-        // Check depth bounds using this specific detector's CCE grid limits
-        double MinParamDepth = std::min(detData.m_Depths.front(), detData.m_Depths.back());
-        double MaxParamDepth = std::max(detData.m_Depths.front(), detData.m_Depths.back());
+        // Check depth bounds using this specific detector's CCE grid limits (the grid is sorted ascending when loaded)
+        double MinParamDepth = detData.m_Depths.front();
+        double MaxParamDepth = detData.m_Depths.back();
         bool IsDepthOutofBounds = (DepthVal < MinParamDepth || DepthVal > MaxParamDepth);
 
         double rawLVEnergy = LVSH->GetEnergy(); 
@@ -208,7 +216,11 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
           }
         }
 
-        LVSH->SetEnergy(correctedLVEnergy);    
+        LVSH->SetEnergy(correctedLVEnergy);
+        // The correction is a scale factor, so the resolution scales the same way
+        if (rawLVEnergy > 0) {
+          LVSH->SetEnergyResolution(LVSH->GetEnergyResolution() * correctedLVEnergy / rawLVEnergy);
+        }
 
         if (HasExpos() == true) {
           m_ExpoSpectrum->AddEnergyFinal(correctedLVEnergy, LVSH->IsNearestNeighbor(), LVSH->IsLowVoltageStrip());
@@ -221,7 +233,7 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
     }
 
     // --- High Voltage (HV) Side ---
-    if (HVSH != nullptr) {
+    if (HVSH != nullptr && CorrectedStripHits.insert(HVSH).second == true) {
             int detID = HVSH->GetDetectorID();
       // Iterate through detector param map to look up pre-loaded parameters for this detector
       auto it = m_DetectorParamMap.find(detID);
@@ -232,9 +244,9 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         // Access the parameter data once the iterator is fixed
         const DetectorTrappingData& detData = it->second;
 
-        // Check depth bounds using this specific detector's CCE grid limits
-        double MinParamDepth = std::min(detData.m_Depths.front(), detData.m_Depths.back());
-        double MaxParamDepth = std::max(detData.m_Depths.front(), detData.m_Depths.back());
+        // Check depth bounds using this specific detector's CCE grid limits (the grid is sorted ascending when loaded)
+        double MinParamDepth = detData.m_Depths.front();
+        double MaxParamDepth = detData.m_Depths.back();
         bool IsDepthOutofBounds = (DepthVal < MinParamDepth || DepthVal > MaxParamDepth);
     
 
@@ -254,7 +266,11 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
           }
         }
 
-        HVSH->SetEnergy(correctedHVEnergy);    
+        HVSH->SetEnergy(correctedHVEnergy);
+        // The correction is a scale factor, so the resolution scales the same way
+        if (rawHVEnergy > 0) {
+          HVSH->SetEnergyResolution(HVSH->GetEnergyResolution() * correctedHVEnergy / rawHVEnergy);
+        }
 
         if (HasExpos() == true) {
           m_ExpoSpectrum->AddEnergyFinal(correctedHVEnergy, HVSH->IsNearestNeighbor(), HVSH->IsLowVoltageStrip());
@@ -266,6 +282,57 @@ bool MModuleTrappingCorrection::AnalyzeEvent(MReadOutAssembly* Event)
         }
       }
     }
+
+    // --- Update the hit energies and resolution from the corrected strip hits ---
+    // Defined in the same way as in MModuleStripPairingMultiRoundChiSquare
+    // TODO: Move this into a shared helper function so both modules use the same definition
+    if (LVStrips.empty() == true || HVStrips.empty() == true) {
+      continue;
+    }
+
+    double LVEnergy = 0.0;
+    double LVEnergyRes = 0.0;
+    for (MStripHit* SH : LVStrips) {
+      LVEnergy += SH->GetEnergy();
+      LVEnergyRes += SH->GetEnergyResolution() * SH->GetEnergyResolution();
+    }
+    LVEnergyRes = sqrt(LVEnergyRes);
+
+    double HVEnergy = 0.0;
+    double HVEnergyRes = 0.0;
+    for (MStripHit* SH : HVStrips) {
+      HVEnergy += SH->GetEnergy();
+      HVEnergyRes += SH->GetEnergyResolution() * SH->GetEnergyResolution();
+    }
+    HVEnergyRes = sqrt(HVEnergyRes);
+
+    double Energy = 0.0;
+    double EnergyResolution = 0.0;
+    if (H->GetStripHitMultipleTimesLV() == true) {
+      // The LV strip is shared with other hits, so only the HV side measures this hit's energy
+      Energy = HVEnergy;
+      EnergyResolution = HVEnergyRes;
+      LVEnergy = HVEnergy;
+    } else if (H->GetStripHitMultipleTimesHV() == true) {
+      // The HV strip is shared with other hits, so only the LV side measures this hit's energy
+      Energy = LVEnergy;
+      EnergyResolution = LVEnergyRes;
+      HVEnergy = LVEnergy;
+    } else if (LVEnergy > HVEnergy + 3 * HVEnergyRes) {
+      Energy = LVEnergy;
+      EnergyResolution = LVEnergyRes;
+    } else if (HVEnergy > LVEnergy + 3 * LVEnergyRes) {
+      Energy = HVEnergy;
+      EnergyResolution = HVEnergyRes;
+    } else { // Take weighted average of LV and HV energies if one is not significantly higher than the other
+      Energy = (LVEnergy / (LVEnergyRes * LVEnergyRes) + HVEnergy / (HVEnergyRes * HVEnergyRes)) / (1.0 / (LVEnergyRes * LVEnergyRes) + 1.0 / (HVEnergyRes * HVEnergyRes));
+      EnergyResolution = sqrt(1.0 / (1.0 / (LVEnergyRes * LVEnergyRes) + 1.0 / (HVEnergyRes * HVEnergyRes)));
+    }
+
+    H->SetEnergy(Energy);
+    H->SetLVEnergy(LVEnergy);
+    H->SetHVEnergy(HVEnergy);
+    H->SetEnergyResolution(EnergyResolution);
   }
 
   Event->SetAnalysisProgress(MAssembly::c_TrappingCorrection);
@@ -313,7 +380,7 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
     Line = Line.Strip();
     if (Line.IsEmpty() == true) continue;
 
-    // Detect section header: "### <Detector ID>"
+    // Detect section header: "### <detector_ID>"
     if (Line.BeginsWith("###")) {
       std::vector<MString> Tokens = Line.Tokenize(" ");
       if (Tokens.size() >= 2) {
@@ -361,6 +428,46 @@ bool MModuleTrappingCorrection::LoadTrappingCorrectionFile(MString FileName)
       cout << m_XmlTag << ": ERROR: Obtained an empty charge trapping parameter map when reading CCE file " << FileName << endl;
     }
     return false;
+  }
+
+  for (auto& Entry : m_DetectorParamMap) {
+    DetectorTrappingData& det = Entry.second;
+
+    // Reject detector sections without a CCE depth curve
+    if (det.m_Depths.empty() == true) {
+      if (g_Verbosity >= c_Error) {
+        cout << m_XmlTag << ": ERROR: Detector " << Entry.first << " has no CCE depth curve in CCE file " << FileName << endl;
+      }
+      m_DetectorParamMap.clear();
+      return false;
+    }
+
+    // Sort the CCE depth curve by ascending depth, since Interpolate() requires an ascending grid
+    // Sort the row indices by depth, then reorder all columns with them so the rows stay together
+    std::vector<size_t> Order(det.m_Depths.size());
+    std::iota(Order.begin(), Order.end(), 0);
+    std::sort(Order.begin(), Order.end(), [&det](size_t a, size_t b) { return det.m_Depths[a] < det.m_Depths[b]; });
+
+    auto Reorder = [&Order](std::vector<double>& Column) {
+      std::vector<double> Sorted;
+      Sorted.reserve(Column.size());
+      for (size_t idx : Order) Sorted.push_back(Column[idx]);
+      Column = Sorted;
+    };
+    Reorder(det.m_Depths);
+    Reorder(det.m_CCEs_HV_e);
+    Reorder(det.m_CCEs_HV_h);
+    Reorder(det.m_CCEs_LV_e);
+    Reorder(det.m_CCEs_LV_h);
+
+    // Reject duplicate depths, which would make the interpolation divide by zero
+    if (std::adjacent_find(det.m_Depths.begin(), det.m_Depths.end()) != det.m_Depths.end()) {
+      if (g_Verbosity >= c_Error) {
+        cout << m_XmlTag << ": ERROR: Detector " << Entry.first << " has duplicate depths in its CCE depth curve in CCE file " << FileName << endl;
+      }
+      m_DetectorParamMap.clear();
+      return false;
+    }
   }
 
   return true;
