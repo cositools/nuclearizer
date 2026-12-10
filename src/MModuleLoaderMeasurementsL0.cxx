@@ -307,7 +307,7 @@ bool MModuleLoaderMeasurementsL0::ReadNextPacket(MReadOutAssembly* Event)
     cursor += CCSDS_SECONDARY_HEADER_SIZE;
   }
 
-  // Science payload: TRUNC_TIME (4) + HITS/HLEN/ETYPE (3) + HIT_DATA (HLEN bytes)
+  // Science payload TRUNC_TIME (4) + HITS (2 bytes, 1 byte for status byte and 1 byte for number of hits) + ETYPE (1) + hit data
   if (rest.size() < cursor + 7) {
     if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Science payload too short"<<endl;
     return false;
@@ -317,18 +317,12 @@ bool MModuleLoaderMeasurementsL0::ReadNextPacket(MReadOutAssembly* Event)
                        (uint32_t(rest[cursor+2]) <<  8) |  uint32_t(rest[cursor+3]);
   cursor += 4;
 
-  uint8_t  byte0 = rest[cursor];
-  uint8_t  byte1 = rest[cursor+1];
-  uint8_t  etype = rest[cursor+2];
-  unsigned int hits = byte0 >> 2;
-  unsigned int hlen = ((uint16_t(byte0 & 0x3) << 8) | byte1);
+  uint8_t status = rest[cursor];
+  unsigned int hits = rest[cursor+1];
+  uint8_t etype = rest[cursor+2];
   cursor += 3;
-
-  if (rest.size() < cursor + hlen) {
-    if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": HIT_DATA truncated (have "<<rest.size()-cursor<<", want "<<hlen<<")"<<endl;
-    return false;
-  }
-  std::vector<uint8_t> hitData(rest.begin() + cursor, rest.begin() + cursor + hlen);
+  
+  std::vector<uint8_t> hitData(rest.begin() + cursor, rest.end());
 
   // Build GPS MTime from seconds and subseconds, then convert and set to RTS
   // Subseconds are 40 MHz DCB ticks → ns = ticks * 25
@@ -378,17 +372,17 @@ bool MModuleLoaderMeasurementsL0::DecodeHitData(const std::vector<uint8_t>& hitD
 
     try {
       if (hitType == 0x0) {
-        // Normal: 11(strip) + 1(fastTimingFlag) + 14(adc) + 14(tac) = 40 more bits
+        // Normal: 1(fastTimingFlag) + 11(strip) + 14(adc) + 14(tac) = 40 more bits
         if (br.BitsRemaining() < 40) break;
-        stripID = br.ReadBits(11);
         fastTiming = br.ReadBits(1) == 1;
+        stripID = br.ReadBits(11);
         adc = br.ReadBits(14);
         tac = br.ReadBits(14);
       } else if (hitType == 0x1) {
-        // Neighbor: 11 + 1 + 10 + 10 = 32 more bits
+        // Neighbor: 1(fastTimingFlag) + 11(strip) + 10(adc) + 10(tac) = 32 more bits
         if (br.BitsRemaining() < 32) break;
-        stripID = br.ReadBits(11);
         fastTiming = br.ReadBits(1) == 1;
+        stripID = br.ReadBits(11);
         adc = br.ReadBits(10);
         tac = br.ReadBits(10);
         isNeighbor = true;
@@ -402,10 +396,10 @@ bool MModuleLoaderMeasurementsL0::DecodeHitData(const std::vector<uint8_t>& hitD
         tac = 0;
         fastTiming = false;
       } else if (hitType == 0x3) {
-        // Test pulser: 11(strip) + 1(fastTimingFlag) + 14(adc) + 14(tac) = 40 more bits
+        // Test pulser: 1(fastTimingFlag) + 11(strip) + 14(adc) + 14(tac) = 40 more bits
         if (br.BitsRemaining() < 40) break;
-        stripID = br.ReadBits(11);
         fastTiming = br.ReadBits(1) == 1;
+        stripID = br.ReadBits(11);
         adc = br.ReadBits(14);
         tac = br.ReadBits(14);
       } else {

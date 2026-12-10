@@ -470,7 +470,7 @@ bool UTNModuleLoaderMeasurementsL0::TestHandCraftedPackets()
   Passed = EvaluateFalse("WriteStripMap()", "strip map", "The fixture file is written", StripMap.IsEmpty()) && Passed;
 
   // Test pulser hit (type 3) with ROI 101, fast, ADC 1234, TAC 4321, followed by a normal hit with unknown ROI 999
-  uint64_t Pulser = (uint64_t(0x3) << 40) | (uint64_t(101) << 29) | (uint64_t(1) << 28) | (uint64_t(1234) << 14) | uint64_t(4321);
+  uint64_t Pulser = (uint64_t(0x3) << 40) | (uint64_t(1) << 39) | (uint64_t(101) << 28) | (uint64_t(1234) << 14) | uint64_t(4321);
   uint64_t Unknown = (uint64_t(0x0) << 40) | (uint64_t(999) << 29) | (uint64_t(0) << 28) | (uint64_t(10) << 14) | uint64_t(20);
   vector<uint8_t> HitData(11, 0);
   for (int i = 0; i < 44; ++i) {

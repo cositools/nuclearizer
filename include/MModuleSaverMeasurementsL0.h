@@ -92,6 +92,8 @@ class MModuleSaverMeasurementsL0 : public MModule
   uint32_t EncodeGuardRingHit(int stripID, int adc);
   //! Get event type based on detector count and veto status
   uint8_t GetEventType(MReadOutAssembly* Event);
+  //! Get the status byte of the HITS field from the event type
+  uint8_t GetStatusByte(uint8_t EventType);
   //! Write 16-bit value in big-endian
   void WriteUInt16BE(uint16_t value);
   //! Write 32-bit value in big-endian

@@ -333,13 +333,13 @@ bool UTNModuleSaverMeasurementsL0::TestEncoders()
   UTNModuleSaverMeasurementsL0Access M;
 
   uint64_t Normal = M.CallEncodeNormalHit(105, true, 4053, 10452);
-  Passed = EvaluateTrue("EncodeNormalHit()", "ROI 105, fast, 4053, 10452", "The encoded hit has the documented layout", Normal == ((uint64_t(105) << 29) | (uint64_t(1) << 28) | (uint64_t(4053) << 14) | uint64_t(10452))) && Passed;
+  Passed = EvaluateTrue("EncodeNormalHit()", "ROI 105, fast, 4053, 10452", "The encoded hit has the documented layout", Normal == ((uint64_t(1) << 39) | (uint64_t(105) << 28) | (uint64_t(4053) << 14) | uint64_t(10452))) && Passed;
   Passed = EvaluateTrue("EncodeNormalHit()", "ROI 105", "The hit type nibble is 0", (Normal >> 40) == 0) && Passed;
-  Passed = EvaluateTrue("EncodeNormalHit()", "slow timing", "The timing bit is 0 for slow timing", ((M.CallEncodeNormalHit(105, false, 1, 1) >> 28) & 0x1) == 0) && Passed;
+  Passed = EvaluateTrue("EncodeNormalHit()", "slow timing", "The timing bit is 0 for slow timing", ((M.CallEncodeNormalHit(105, false, 1, 1) >> 39) & 0x1) == 0) && Passed;
   Passed = EvaluateTrue("EncodeNormalHit()", "ADC 16384", "The ADC value is masked to 14 bits", ((M.CallEncodeNormalHit(0, false, 16384 + 5, 0) >> 14) & 0x3FFF) == 5) && Passed;
 
   uint64_t Neighbor = M.CallEncodeNeighborHit(2047, false, 1023, 512);
-  Passed = EvaluateTrue("EncodeNeighborHit()", "ROI 2047, slow, 1023, 512", "The encoded hit has the documented layout", Neighbor == ((uint64_t(1) << 32) | (uint64_t(2047) << 21) | (uint64_t(1023) << 10) | uint64_t(512))) && Passed;
+  Passed = EvaluateTrue("EncodeNeighborHit()", "ROI 2047, slow, 1023, 512", "The encoded hit has the documented layout", Neighbor == ((uint64_t(1) << 32) | (uint64_t(2047) << 20) | (uint64_t(1023) << 10) | uint64_t(512))) && Passed;
 
   uint32_t GR = M.CallEncodeGuardRingHit(17, 3000);
   Passed = EvaluateTrue("EncodeGuardRingHit()", "ROI 17, 3000", "The encoded hit has the documented layout", GR == ((uint32_t(2) << 20) | (uint32_t(17) << 15) | (uint32_t(3000) << 1))) && Passed;
@@ -372,7 +372,7 @@ bool UTNModuleSaverMeasurementsL0::TestPackBits()
   int WideOffset = 0;
   M.CallPackBitsIntoBitstream(Wide, WideOffset, M.CallEncodeNormalHit(105, true, 4053, 10452), 44);
   Passed = Evaluate("PackBitsIntoBitstream()", "44-bit normal hit", "Six bytes are used", (unsigned int) Wide.size(), 6u) && Passed;
-  Passed = EvaluateTrue("PackBitsIntoBitstream()", "44-bit normal hit", "The strip ID can be read back", ExtractBits(Wide, 4, 11) == 105) && Passed;
+  Passed = EvaluateTrue("PackBitsIntoBitstream()", "44-bit normal hit", "The strip ID can be read back", ExtractBits(Wide, 5, 11) == 105) && Passed;
   Passed = EvaluateTrue("PackBitsIntoBitstream()", "44-bit normal hit", "The TAC can be read back", ExtractBits(Wide, 30, 14) == 10452) && Passed;
 
   return Passed;
@@ -484,12 +484,11 @@ bool UTNModuleSaverMeasurementsL0::TestPacketLayout()
     Passed = Evaluate("AnalyzeEvent()", "packet 1", "Word 0 contains the secondary header flag and APID 0x0DD", (unsigned int) ((B[0] << 8) | B[1]), 0x08DDu) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "packet 1", "Word 1 contains the standalone sequence flags and sequence count 0", (unsigned int) ((B[2] << 8) | B[3]), 0xC000u) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "packet 1", "The packet data length is 27 - 6 - 1 = 20", (unsigned int) ((B[4] << 8) | B[5]), 20u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "packet 1", "HITS is 1", (unsigned int) (B[18] >> 2), 1u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "packet 1", "HLEN is 6 bytes", (unsigned int) (((B[18] & 0x3) << 8) | B[19]), 6u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "packet 1", "HITS is 1", (unsigned int) B[19], 1u) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "packet 1", "ETYPE is single site (0x02)", (unsigned int) B[20], 0x02u) && Passed;
     vector<uint8_t> Hit(B.begin() + 21, B.begin() + 27);
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The hit type is 0", ExtractBits(Hit, 0, 4) == 0) && Passed;
-    Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The read-out ID 105 is used", ExtractBits(Hit, 4, 11) == 105) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The read-out ID 105 is used", ExtractBits(Hit, 5, 11) == 105) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The fast timing bit is set", ExtractBits(Hit, 15, 1) == 1) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The ADC value is 4053", ExtractBits(Hit, 16, 14) == 4053) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The TAC value is 10452", ExtractBits(Hit, 30, 14) == 10452) && Passed;
@@ -548,7 +547,7 @@ bool UTNModuleSaverMeasurementsL0::TestFormatLimits()
   if (ManyResult == true) {
     Passed = EvaluateTrue("AnalyzeEvent()", "64 strip hits", "A complete packet is written", IsSinglePacket(BM)) && Passed;
     if (IsSinglePacket(BM) == true) {
-      Passed = Evaluate("AnalyzeEvent()", "64 strip hits", "A written packet must contain the correct number of hits", (unsigned int) (BM[18] >> 2), 64u) && Passed;
+      Passed = Evaluate("AnalyzeEvent()", "64 strip hits", "A written packet must contain the correct number of hits", (unsigned int) BM[19], 64u) && Passed;
     }
   } else {
     Passed = Evaluate("AnalyzeEvent()", "64 strip hits", "A rejected event writes nothing", (unsigned int) BM.size(), 0u) && Passed;

@@ -235,7 +235,7 @@ void MModuleSaverMeasurementsL0::PackBitsIntoBitstream(std::vector<uint8_t>& bit
 uint64_t MModuleSaverMeasurementsL0::EncodeNormalHit(int stripID, bool fastTiming, int adc, int tac)
 {
   // A normal strip hit (Type 0x0) - 44 bits
-  // Format: HitType: 4 bits + StripID 11 bits + Timing Type: 1bit + ADC Data: 14 bits + TAC Data: 14 bits
+  // Format: HitType: 4 bits + Timing Type: 1 bit + StripID: 11 bits + ADC Data: 14 bits + TAC Data: 14 bits
   // Returns 44 bits packed into the lower bits of a uint64_t
 
   uint64_t hitType = 0x0;
@@ -244,8 +244,8 @@ uint64_t MModuleSaverMeasurementsL0::EncodeNormalHit(int stripID, bool fastTimin
   uint64_t eng = adc & 0x3FFF;           // 14 bits
   uint64_t tim = tac & 0x3FFF;           // 14 bits
 
-  // Pack bits: [HitType:4][StripID:11][TimingType:1][Energy:14][TimingData:14] = 44 bits
-  uint64_t encoded = (hitType << 40) | (strip << 29) | (dt << 28) | (eng << 14) | tim;
+  // Pack bits: [HitType:4][TimingType:1][StripID:11][Energy:14][TimingData:14] = 44 bits
+  uint64_t encoded = (hitType << 40) | (dt << 39) | (strip << 28) | (eng << 14) | tim;
 
   return encoded;
 }
@@ -257,7 +257,7 @@ uint64_t MModuleSaverMeasurementsL0::EncodeNormalHit(int stripID, bool fastTimin
 uint64_t MModuleSaverMeasurementsL0::EncodeNeighborHit(int stripID, bool fastTiming, int adc, int tac)
 {
   // A neighboring strip hit (Type 0x1) - 36 bits
-  // Format: HitType: 4 bits + StripID: 11 bits + Timing Type: 1 bit + ADC Data: 10 bits + TAC Data: 10 bits
+  // Format: HitType: 4 bits + Timing Type: 1 bit + StripID: 11 bits + ADC Data: 10 bits + TAC Data: 10 bits
   // Returns 36 bits packed into the lower bits of a uint64_t
 
   uint64_t hitType = 0x1;
@@ -266,8 +266,8 @@ uint64_t MModuleSaverMeasurementsL0::EncodeNeighborHit(int stripID, bool fastTim
   uint64_t eng = adc & 0x3FF;            // 10 bits
   uint64_t tim = tac & 0x3FF;            // 10 bits
 
-  // Pack bits: [HitType:4][StripID:11][TimingType:1][Energy:10][TimingData:10] = 36 bits
-  uint64_t encoded = (hitType << 32) | (strip << 21) | (dt << 20) | (eng << 10) | tim;
+  // Pack bits: [HitType:4][TimingType:1][StripID:11][Energy:10][TimingData:10] = 36 bits
+  uint64_t encoded = (hitType << 32) | (dt << 31) | (strip << 20) | (eng << 10) | tim;
 
   return encoded;
 }
@@ -299,6 +299,23 @@ uint32_t MModuleSaverMeasurementsL0::EncodeGuardRingHit(int stripID, int adc)
 uint8_t MModuleSaverMeasurementsL0::GetEventType(MReadOutAssembly* Event)
 {
   return MEventTypeClassifier::Classify(Event);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+uint8_t MModuleSaverMeasurementsL0::GetStatusByte(uint8_t EventType)
+{
+  // Status byte of the HITS field:
+  //   bit 3: soft veto, bit 2: hard veto, bit 1: to be continued packet, bit 0: packet with no FLAG
+  uint8_t Status = 0;
+  if (EventType >= 0x06 && EventType <= 0x08) {
+    Status = 0x04;
+  } else if (EventType >= 0x09 && EventType <= 0x0B) {
+    Status = 0x08;
+  }
+  return Status;
 }
 
 
@@ -382,26 +399,17 @@ bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
     }
   }
 
-  // The HITS field has only 6 bits: if an event has more than 63 hits, it cannot fit in one event
-  if (numWrittenHits > 63) {
-    if (g_Verbosity >= c_Error) {
-      cout<<m_XmlTag<<": Event "<<Event->GetID()<<" has "<<numWrittenHits<<" strip hits, but an L0 packet holds at most 63; the event is not written"<<endl;
-    }
-    return false;
-  }
-
   // get the length of hitData in bytes
-  uint16_t hlen = (totalBits + 7) / 8;
+  uint16_t hitDataLength = (totalBits + 7) / 8;
 
-  // Build packet data: TRUNC_TIME: 4 bytes + NumHits: 6 bits, HLEN(Lenght of the hit data): 10 bits, ETYPE: 8 bits 
-  //                    = 4 bytes + 3 bytes(6+10+8 bits) = 7 bytes + HLEN bytes
-  uint8_t hits6 = numWrittenHits;  // at most 63, i.e. 6 bits
-  uint16_t hlen10 = hlen & 0x3FF;  // 10 bits
+  // Build packet data: TRUNC_TIME: 4 bytes + HITS: 2 bytes (status byte + number of hits) + ETYPE: 1 byte + hit data
   uint8_t etype = GetEventType(Event);
-
+  uint8_t status = GetStatusByte(etype);
+  uint8_t hitCount = numWrittenHits;
+  
   // Calculate total packet data length (after primary header)
-  // = Secondary Header (8) + TRUNC_TIME (4) + HITS + HLEN + ETYPE (3) + HIT_DATA (hlen)
-  uint16_t packetDataLength = 8 + 4 + 3 + hlen - 1;
+  // = Secondary Header (8) + TRUNC_TIME (4) + HITS (2) + ETYPE (1) + hit data
+  uint16_t packetDataLength = 8 + 4 + 2 + 1 + hitDataLength - 1;
 
   // Write CCSDS Primary Header
   WriteCCSDSPrimaryHeader(APID_DD, m_SequenceCount, packetDataLength);
@@ -413,17 +421,15 @@ bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
   // Write TRUNC_TIME (4 bytes)
   WriteUInt32BE(truncTime);
 
-  // Write HITS (6 bits) + HLEN (10 bits) + ETYPE(8 bits) = 3 bytes
-  // Byte 0: 6 bits from HITS, and first 2 bits from HLEN
-  uint8_t byte0 = (hits6 << 2) | ((hlen10 >> 8) & 0x03);
-  // Byte 1: the rest 8 bits from HLEN
-  uint8_t byte1 = hlen10 & 0xFF;
-  // Byte 2: ETYPE
-  uint8_t byte2 = etype;
+  // Write status byte (1 bytes)
+  m_OutFile.write(reinterpret_cast<char*>(&status), 1);
+  
+  // Write HITS number of hits (1 bytes)
 
-  m_OutFile.write(reinterpret_cast<char*>(&byte0), 1);
-  m_OutFile.write(reinterpret_cast<char*>(&byte1), 1);
-  m_OutFile.write(reinterpret_cast<char*>(&byte2), 1);
+  m_OutFile.write(reinterpret_cast<char*>(&hitCount), 1);
+  
+  // Write HITS ETYPE (1 bytes)
+  m_OutFile.write(reinterpret_cast<char*>(&etype), 1);
 
   // Write HIT_DATA
   if (!hitData.empty()) {
