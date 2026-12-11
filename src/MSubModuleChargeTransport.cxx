@@ -508,6 +508,11 @@ void MSubModuleChargeTransport::Finalize()
 bool MSubModuleChargeTransport::ReadXmlConfiguration(MXmlNode* Node)
 {
   //! Read the configuration data from an XML node
+  MXmlNode* DisabledStripsFileName = Node->GetNode("DisabledStripsFileName");
+  if (DisabledStripsFileName != nullptr) {
+    m_DisabledStripsFileName = DisabledStripsFileName->GetValue();
+  }
+
   return true;
 }
 
@@ -518,6 +523,8 @@ bool MSubModuleChargeTransport::ReadXmlConfiguration(MXmlNode* Node)
 MXmlNode* MSubModuleChargeTransport::CreateXmlConfiguration(MXmlNode* Node)
 {
   //! Create an XML node tree from the configuration
+  new MXmlNode(Node, "DisabledStripsFileName", m_DisabledStripsFileName);
+
   return Node;
 }
 

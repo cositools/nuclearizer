@@ -176,6 +176,15 @@ class MModuleDEESMEX : public MModule
     return m_StripReadout.GetHardwareThresholdFileName();
   }
 
+  //! Set disabled strips file name
+  void SetDisabledStripsFileName(const MString& FileName) {
+    m_ChargeTransport.SetDisabledStripsFileName(FileName);
+  }
+  //! Get disabled strips file name
+  MString GetDisabledStripsFileName() const {
+    return m_ChargeTransport.GetDisabledStripsFileName();
+  }
+
   //! Set dead time file name
   void SetDeadtimeFileName(const MString& FileName) { m_DeadtimeFileName = FileName; }
   //! Get dead time file name

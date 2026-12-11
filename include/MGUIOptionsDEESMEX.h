@@ -71,8 +71,8 @@ class MGUIOptionsDEESMEX : public MGUIOptions
   MGUIEFileSelector* m_SimulationFileSelector;
   //! Energy calibration file name
   MGUIEFileSelector* m_EnergyCalibrationFileSelector;
-  //! Dead strip file name
-  MGUIEFileSelector* m_DeadStripFileSelector;
+  //! Disabled strip file name
+  MGUIEFileSelector* m_DisabledStripsFileSelector;
   //! Thresholds file name
   MGUIEFileSelector* m_ThresholdFileSelector;
   //! Guard ring thresholds fil ename
