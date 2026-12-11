@@ -127,6 +127,12 @@ class MModuleDepthCalibration : public MModule
   //! Load the disabled strips file
   bool LoadDisabledStripsFile(MString FName);
 
+  //! Get the disabled strips loaded from the disabled strips file
+  vector<MReadOutElementDoubleStrip> GetDisabledStrips() { return m_DisabledStrips; }
+
+  //! Get the shorted strips loaded from the disabled strips file
+  map<MReadOutElementDoubleStrip, tuple<unsigned int, unsigned int>> GetShortedStrips() { return m_ShortedStrips; }
+
   //! Read the XML configuration
   bool ReadXmlConfiguration(MXmlNode* Node);
 

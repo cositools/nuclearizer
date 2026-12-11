@@ -177,6 +177,14 @@ bool MSubModuleChargeTransport::Initialize()
     return false;
   }
 
+  // Load the shorted strips from the disabled strps file
+  if (DepthCalibration.LoadDisabledStripsFile(m_DisabledStripsFileName) == true) {
+    m_DisabledStrips = DepthCalibration.GetDisabledStrips();
+    m_ShortedStrips = DepthCalibration.GetShortedStrips();
+  } else {
+    return false;
+  }
+
   // Load CTD-to-depth splines
   DepthCalibration.SetSplinesFileName(m_DepthSplinesFileName);
   if (DepthCalibration.LoadSplinesFile(m_DepthSplinesFileName) == true) {
