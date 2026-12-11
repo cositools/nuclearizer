@@ -377,6 +377,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
   int ID = static_cast<int>(std::floor((P + PWidth/2.0) / PPitch));
 
   // Calculate the strip ID for the opposite side of the detector (and explicitly check for guard ring)
+  // TODO: Check if the opposite strip ID is on a shorted strip pair
   int OppositeStripID = static_cast<int>(std::floor((Q + QWidth/2.0) / QPitch));
   if (std::abs(P) > PWidth/2.0 && std::abs(Q) > QWidth/2.0 && std::hypot(P, Q) > Radius) {
     OppositeStripID = NStrips;
@@ -436,21 +437,31 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     double NNLeftStripEnergy  = Lambda(-FromGap) - Lambda(-PPitch - FromGap);
     double NNRightStripEnergy = Lambda(2.0*PPitch - FromGap) - Lambda(PPitch - FromGap);
 
-    // create entry for the main hit
+    // Create MDEEStripHit for the main hit
     MDEEStripHit MainSH = SH;
     MainSH.m_ROE.SetStripID(ID);
     MainSH.m_OppositeStripID = OppositeStripID;
-    MainSH.m_Energy = MainStripEnergy;
-    // TODO: Implement a more realistic parameterization to determine nearest-neighbor timing values
-    MainSH.m_FastPeakTime = FastPeakTime - 50 * (1 - MainStripEnergy / SH.m_SimulatedEnergy);
-    MainSH.m_IsGuardRing = false;
-    m_ChargeTransportHits.push_back(MainSH);
 
-    // create MDEEStripHit for the left NN
+    // Check if the strip is part of a shorted strip pair
+    if (m_ShortedStrips.find(MainSH.m_ROE) != m_ShortedStrips.end()) {
+      // Add the respective NN energy to the main strip if it is shorted with its neighbor
+      int LeftShortedStripID = get<0>(m_ShortedStrips[MainSH.m_ROE]);
+      int RightShortedStripID = get<1>(m_ShortedStrips[MainSH.m_ROE]);
+      if (LeftShortedStripID < ID) MainStripEnergy += NNLeftStripEnergy;
+      if (RightShortedStripID > ID) MainStripEnergy += NNRightStripEnergy;
+    }
+    
+    // Add the main strip hit to the list of charge transport hits only if it is not disabled
+    if (find(m_DisabledStrips.begin(), m_DisabledStrips.end(), MainSH.m_ROE) == m_DisabledStrips.end()) {
+      MainSH.m_Energy = MainStripEnergy;
+      // TODO: Implement a more realistic parameterization to determine nearest-neighbor timing values
+      MainSH.m_FastPeakTime = FastPeakTime - 50 * (1 - MainStripEnergy / SH.m_SimulatedEnergy);
+      MainSH.m_IsGuardRing = false;
+      m_ChargeTransportHits.push_back(MainSH);
+    }
+
+    // Create MDEEStripHit for the left NN
     MDEEStripHit NNLeftSH = SH;
-    NNLeftSH.m_Energy = std::max(NNLeftStripEnergy, 0.0);
-    NNLeftSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNLeftStripEnergy / SH.m_SimulatedEnergy);
-    NNLeftSH.m_OppositeStripID = OppositeStripID;
     if (ID > 0) {
       NNLeftSH.m_ROE.SetStripID(ID - 1);
       NNLeftSH.m_IsGuardRing = false;
@@ -458,13 +469,33 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
       NNLeftSH.m_ROE.SetStripID(NStrips);
       NNLeftSH.m_IsGuardRing = true;
     }
-    m_ChargeTransportHits.push_back(NNLeftSH);
+    NNLeftSH.m_OppositeStripID = OppositeStripID;
+
+    // Check if the left NN strip is part of a shorted strip pair
+    if (m_ShortedStrips.find(NNLeftSH.m_ROE) != m_ShortedStrips.end()) {
+      // If shorted to the main strip, combine the two energies
+      unsigned int RightShortedStripID = get<1>(m_ShortedStrips[NNLeftSH.m_ROE]);
+      if (RightShortedStripID > NNLeftSH.m_ROE.GetStripID()) NNLeftStripEnergy += MainStripEnergy;
+    }
+
+    NNLeftSH.m_Energy = std::max(NNLeftStripEnergy, 0.0);
+    NNLeftSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNLeftStripEnergy / SH.m_SimulatedEnergy);
+
+    // Check if the left NN strip hit is disabled
+    if (find(m_DisabledStrips.begin(), m_DisabledStrips.end(), NNLeftSH.m_ROE) != m_DisabledStrips.end()) {
+      // Only keep a disabled left NN strip hit if it was shorted to the LEFT next-to-nearest neighbor
+      if (ID > 1) {
+        NNLeftSH.m_ROE.SetStripID(ID - 2);
+        if (m_ShortedStrips.find(NNLeftSH.m_ROE) != m_ShortedStrips.end() && get<1>(m_ShortedStrips[NNLeftSH.m_ROE]) == static_cast<unsigned int>(ID - 1)) {
+          m_ChargeTransportHits.push_back(NNLeftSH);
+        }
+      }
+    } else {
+      m_ChargeTransportHits.push_back(NNLeftSH);
+    }
     
-    // create MDEEStripHit for the right NN
+    // Create MDEEStripHit for the right NN
     MDEEStripHit NNRightSH = SH;
-    NNRightSH.m_Energy = std::max(NNRightStripEnergy, 0.0);
-    NNRightSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNRightStripEnergy / SH.m_SimulatedEnergy);
-    NNRightSH.m_OppositeStripID = OppositeStripID;
     if (ID < NStrips - 1) {
       NNRightSH.m_ROE.SetStripID(ID + 1);
       NNRightSH.m_IsGuardRing = false;
@@ -472,7 +503,31 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
       NNRightSH.m_ROE.SetStripID(NStrips);
       NNRightSH.m_IsGuardRing = true;
     }
-    m_ChargeTransportHits.push_back(NNRightSH);
+    NNRightSH.m_OppositeStripID = OppositeStripID;
+
+    // Check if the right NN strip is part of a shorted strip pair
+    if (m_ShortedStrips.find(NNRightSH.m_ROE) != m_ShortedStrips.end()) {
+      // If shorted to the main strip, combine the two energies
+      unsigned int LeftShortedStripID = get<0>(m_ShortedStrips[NNRightSH.m_ROE]);
+      if (LeftShortedStripID < NNRightSH.m_ROE.GetStripID()) NNRightStripEnergy += MainStripEnergy;
+    }
+
+    NNRightSH.m_Energy = std::max(NNRightStripEnergy, 0.0);
+    NNRightSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNRightStripEnergy / SH.m_SimulatedEnergy);
+
+    // Check if the right NN strip hit is disabled
+    if (find(m_DisabledStrips.begin(), m_DisabledStrips.end(), NNRightSH.m_ROE) != m_DisabledStrips.end()) {
+      // Only keep a disabled right NN strip hit if it was shorted to the RIGHT next-to-nearest neighbor
+      // (We already handled the case if the right NN was shorted to the main strip)
+      if (ID < NStrips - 2) {
+        NNRightSH.m_ROE.SetStripID(ID + 2);
+        if (m_ShortedStrips.find(NNRightSH.m_ROE) != m_ShortedStrips.end() && get<0>(m_ShortedStrips[NNRightSH.m_ROE]) == static_cast<unsigned int>(ID + 1)) {
+          m_ChargeTransportHits.push_back(NNRightSH);
+        }
+      }
+    } else {
+      m_ChargeTransportHits.push_back(NNRightSH);
+    }
 
   } else {
     // TODO: implement charge sharing also for GR events
