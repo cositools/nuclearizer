@@ -453,9 +453,15 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     // Check if the strip is part of a shorted strip pair
     if (m_ShortedStrips.find(MainSH.m_ROE) != m_ShortedStrips.end()) {
       // Add the respective NN energy to the main strip if it is shorted with its neighbor
+
+      // ╔═D═╗╔═S═╗╔═══╗ S = shorted (but active)
+      // ╚═══╝╚═══╝╚═══╝ D = disabled
       int LeftShortedStripID = get<0>(m_ShortedStrips[MainSH.m_ROE]);
-      int RightShortedStripID = get<1>(m_ShortedStrips[MainSH.m_ROE]);
       if (LeftShortedStripID < ID) MainStripEnergy += NNLeftStripEnergy;
+      
+      // ╔═══╗╔═S═╗╔═D═╗ S = shorted (but active)
+      // ╚═══╝╚═══╝╚═══╝ D = disabled
+      int RightShortedStripID = get<1>(m_ShortedStrips[MainSH.m_ROE]);
       if (RightShortedStripID > ID) MainStripEnergy += NNRightStripEnergy;
     }
     
@@ -482,6 +488,8 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     // Check if the left NN strip is part of a shorted strip pair
     if (m_ShortedStrips.find(NNLeftSH.m_ROE) != m_ShortedStrips.end()) {
       // If shorted to the main strip, combine the two energies
+      // ╔═S═╗╔═D═╗╔═══╗ S = shorted (but active)
+      // ╚═══╝╚═══╝╚═══╝ D = disabled
       unsigned int RightShortedStripID = get<1>(m_ShortedStrips[NNLeftSH.m_ROE]);
       if (RightShortedStripID > NNLeftSH.m_ROE.GetStripID()) NNLeftStripEnergy += MainStripEnergy;
     }
@@ -492,6 +500,8 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     // Check if the left NN strip hit is disabled
     if (find(m_DisabledStrips.begin(), m_DisabledStrips.end(), NNLeftSH.m_ROE) != m_DisabledStrips.end()) {
       // Only keep a disabled left NN strip hit if it was shorted to the LEFT next-to-nearest neighbor
+      // ┌ S ┐╔═D═╗╔═══╗╔═══╗ S = shorted (but active)
+      // └ ─ ┘╚═══╝╚═══╝╚═══╝ D = disabled
       if (ID > 1) {
         NNLeftSH.m_ROE.SetStripID(ID - 2);
         if (m_ShortedStrips.find(NNLeftSH.m_ROE) != m_ShortedStrips.end() && get<1>(m_ShortedStrips[NNLeftSH.m_ROE]) == static_cast<unsigned int>(ID - 1)) {
@@ -516,6 +526,8 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     // Check if the right NN strip is part of a shorted strip pair
     if (m_ShortedStrips.find(NNRightSH.m_ROE) != m_ShortedStrips.end()) {
       // If shorted to the main strip, combine the two energies
+      // ╔═══╗╔═D═╗╔═S═╗ S = shorted (but active)
+      // ╚═══╝╚═══╝╚═══╝ D = disabled
       unsigned int LeftShortedStripID = get<0>(m_ShortedStrips[NNRightSH.m_ROE]);
       if (LeftShortedStripID < NNRightSH.m_ROE.GetStripID()) NNRightStripEnergy += MainStripEnergy;
     }
@@ -527,6 +539,8 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     if (find(m_DisabledStrips.begin(), m_DisabledStrips.end(), NNRightSH.m_ROE) != m_DisabledStrips.end()) {
       // Only keep a disabled right NN strip hit if it was shorted to the RIGHT next-to-nearest neighbor
       // (We already handled the case if the right NN was shorted to the main strip)
+      // ╔═══╗╔═══╗╔═D═╗┌ S ┐ S = shorted (but active)
+      // ╚═══╝╚═══╝╚═══╝└ ─ ┘ D = disabled
       if (ID < NStrips - 2) {
         NNRightSH.m_ROE.SetStripID(ID + 2);
         if (m_ShortedStrips.find(NNRightSH.m_ROE) != m_ShortedStrips.end() && get<0>(m_ShortedStrips[NNRightSH.m_ROE]) == static_cast<unsigned int>(ID + 1)) {
