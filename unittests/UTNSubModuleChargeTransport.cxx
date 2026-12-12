@@ -14,6 +14,7 @@
 #include <functional>
 #include <iostream>
 #include <list>
+#include <map>
 #include <sstream>
 #include <iomanip>
 #include <sys/wait.h>
@@ -62,6 +63,8 @@ class UTNSubModuleChargeTransport : public MUnitTest
   bool TestFastPeakTime();
   //! Test the merging of hits on the same strip
   bool TestMerging();
+  //! Test the disabled strips file: dead and shorted (double-wide) strips
+  bool TestDisabledStrips();
 
   //! Load the test geometry once, return nullptr on failure
   MDGeometryQuest* GetGeometry();
@@ -79,6 +82,8 @@ class UTNSubModuleChargeTransport : public MUnitTest
   MDEEStripHit* FindStrip(list<MDEEStripHit>& Hits, unsigned int StripID);
   //! Sum all energies in a list
   double SumEnergy(list<MDEEStripHit>& Hits);
+  //! Run one LV interaction at the given X position (z = 0, 500 keV) and return the energy per LV strip
+  map<unsigned int, double> RunLVHit(MSubModuleChargeTransport& M, double X);
   //! Run a function in a child process; returns true if the child exited normally with the function returning true
   bool RunInChild(function<bool()> Function);
 
@@ -101,6 +106,7 @@ bool UTNSubModuleChargeTransport::Run()
   Passed = TestEdgeAndGuardRing() && Passed;
   Passed = TestFastPeakTime() && Passed;
   Passed = TestMerging() && Passed;
+  Passed = TestDisabledStrips() && Passed;
 
   Summarize();
 
@@ -324,7 +330,7 @@ bool UTNSubModuleChargeTransport::TestConfiguration()
   Passed = Evaluate("SetDepthSplinesFileName/GetDepthSplinesFileName", "s.csv", "Returns the set name", M.GetDepthSplinesFileName(), MString("s.csv")) && Passed;
   Passed = Evaluate("SetDepthCoefficientsFileName/GetDepthCoefficientsFileName", "c.csv", "Returns the set name", M.GetDepthCoefficientsFileName(), MString("c.csv")) && Passed;
 
-  // The file names are stored by MModuleDEESMEX, the sub module adds nothing
+  // The depth file names are stored by MModuleDEESMEX, the sub module only stores the disabled strips file name
   MXmlNode* Node = new MXmlNode(nullptr, "DEE");
   Passed = EvaluateTrue("CreateXmlConfiguration()", "mother node", "The mother node is returned", M.CreateXmlConfiguration(Node) == Node) && Passed;
   Passed = EvaluateTrue("ReadXmlConfiguration()", "mother node", "ReadXmlConfiguration returns true", M.ReadXmlConfiguration(Node)) && Passed;
@@ -623,6 +629,134 @@ bool UTNSubModuleChargeTransport::TestMerging()
   Passed = EvaluateNear("AnalyzeEvent()", "two interactions in strip 32", "The total energy is conserved", SumEnergy(LV), 500.0, 1e-3) && Passed;
 
   M.Finalize();
+
+  return Passed;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+map<unsigned int, double> UTNSubModuleChargeTransport::RunLVHit(MSubModuleChargeTransport& M, double X)
+{
+  MReadOutAssembly E;
+  E.AddDEEStripHitLV(CreateHit(true, MVector(X, 0.1875, 0.0), 500.0));
+  M.AnalyzeEvent(&E);
+
+  // Energy per LV strip
+  map<unsigned int, double> Energies;
+  for (MDEEStripHit& H : E.GetDEEStripHitLVListReference()) {
+    Energies[H.m_ROE.GetStripID()] += H.m_Energy;
+  }
+  return Energies;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool UTNSubModuleChargeTransport::TestDisabledStrips()
+{
+  bool Passed = true;
+
+  // A file name which does not exist makes Initialize() fail
+  {
+    MSubModuleChargeTransport M;
+    M.SetDisabledStripsFileName(GetTemporaryFileName("ct.disabled.missing.csv"));
+    MDGeometryQuest* G = GetGeometry();
+    if (G != nullptr) {
+      M.SetGeometry(G);
+      M.SetDepthSplinesFileName(WriteSplines());
+      M.SetDepthCoefficientsFileName(WriteCoeffs());
+      int OldVerbosity = g_Verbosity;
+      g_Verbosity = c_Quiet;
+      Passed = EvaluateFalse("Initialize()", "missing disabled strips file", "Initialize returns false", M.Initialize()) && Passed;
+      g_Verbosity = OldVerbosity;
+    }
+  }
+
+  // Reference module without a disabled strips file: all strips are active
+  MSubModuleChargeTransport Reference;
+  if (InitializeStandard(Reference) == false) {
+    return EvaluateTrue("Initialize()", "standard files", "Initialize succeeds", false);
+  }
+
+  // LV strips (detector 0):
+  //   10 + 11 shorted, read out via 11 (active strip on the right)
+  //   20 + 21 shorted, read out via 20 (active strip on the left)
+  //   40 dead
+  //   50 + 51 shorted via 50 and 52 + 53 shorted via 52: two adjacent pairs
+  MString Disabled = GetTemporaryFileName("ct.disabled.csv");
+  Passed = EvaluateTrue("WriteTextFile()", "disabled strips", "The fixture file can be written",
+                        WriteTextFile(Disabled, "# Det ID, Side, Disabled Strip, [Read-out via]\n0 l 10 11\n0 l 21 20\n0 l 40\n0 l 51 50\n0 l 53 52\n")) && Passed;
+
+  MSubModuleChargeTransport M;
+  M.SetDisabledStripsFileName(Disabled);
+  if (InitializeStandard(M) == false) {
+    Reference.Finalize();
+    return EvaluateTrue("Initialize()", "standard files + disabled strips", "Initialize succeeds", false);
+  }
+
+  // Each interaction is placed 0.01 cm from the left or right edge of its strip,
+  // so that the respective neighbor collects a significant fraction of the charge (~67 of 500 keV)
+  const double Pitch = 0.125;
+  auto XOf = [&](unsigned int Strip, double FromGap) { return -4.0 + Pitch*Strip + FromGap; };
+  const double Left = 0.01;
+  const double Right = Pitch - 0.01;
+  const double Tolerance = 1e-6;
+
+  // Compare a hit with the reference module:
+  // Expected maps each strip of the shorted module to the reference strips whose energies it should collect
+  auto Check = [&](MString Case, unsigned int Strip, double FromGap, map<unsigned int, vector<unsigned int>> Expected) -> bool {
+    bool P = true;
+    map<unsigned int, double> E0 = RunLVHit(Reference, XOf(Strip, FromGap));
+    map<unsigned int, double> E1 = RunLVHit(M, XOf(Strip, FromGap));
+
+    for (auto& [S, Sources] : Expected) {
+      double Sum = 0;
+      for (unsigned int Src : Sources) Sum += E0[Src];
+      P = EvaluateNear("AnalyzeEvent()", Case, MString("The energy on LV strip ") + S + " is as expected", E1[S], Sum, Tolerance) && P;
+    }
+    // No other strips (in particular no disabled ones) may receive energy
+    for (auto& [S, Energy] : E1) {
+      if (Expected.count(S) == 0) {
+        P = EvaluateNear("AnalyzeEvent()", Case, MString("LV strip ") + S + " has no hit", Energy, 0.0, Tolerance) && P;
+      }
+    }
+    return P;
+  };
+
+  // Sanity check: the chosen positions share charge with the neighbor
+  map<unsigned int, double> E0 = RunLVHit(Reference, XOf(10, Left));
+  Passed = EvaluateTrue("AnalyzeEvent()", "reference, LV 10 near left edge", "The left neighbor collects at least 10 keV", E0[9] > 10.0) && Passed;
+  E0 = RunLVHit(Reference, XOf(10, Right));
+  Passed = EvaluateTrue("AnalyzeEvent()", "reference, LV 10 near right edge", "The right neighbor collects at least 10 keV", E0[11] > 10.0) && Passed;
+
+  // Pair 10 + 11, read out via 11
+  Passed = Check("hit on disabled LV 10, near the right edge", 10, Right, { {9, {9}}, {11, {10, 11}} }) && Passed;
+  Passed = Check("hit on disabled LV 10, near the left edge",  10, Left,  { {9, {9}}, {11, {10, 11}} }) && Passed;
+  Passed = Check("hit on read-out LV 11, near the left edge",  11, Left,  { {11, {10, 11}}, {12, {12}} }) && Passed;
+  Passed = Check("hit on LV 9 next to disabled LV 10",          9, Right, { {8, {8}}, {9, {9}}, {11, {10}} }) && Passed;
+  Passed = Check("hit on LV 12 next to read-out LV 11",        12, Left,  { {11, {11}}, {12, {12}}, {13, {13}} }) && Passed;
+
+  // Pair 20 + 21, read out via 20
+  Passed = Check("hit on disabled LV 21, near the left edge",  21, Left,  { {20, {20, 21}}, {22, {22}} }) && Passed;
+  Passed = Check("hit on read-out LV 20, near the right edge", 20, Right, { {19, {19}}, {20, {20, 21}} }) && Passed;
+  Passed = Check("hit on LV 22 next to disabled LV 21",        22, Left,  { {20, {21}}, {22, {22}}, {23, {23}} }) && Passed;
+  Passed = Check("hit on LV 19 next to read-out LV 20",        19, Right, { {18, {18}}, {19, {19}}, {20, {20}} }) && Passed;
+
+  // Dead strip 40: its charge is lost, and it is not moved to a next-to-nearest neighbor
+  Passed = Check("hit on dead LV 40",                 40, Right, { {39, {39}}, {41, {41}} }) && Passed;
+  Passed = Check("hit on LV 41 next to dead LV 40",   41, Left,  { {41, {41}}, {42, {42}} }) && Passed;
+  Passed = Check("hit on LV 39 next to dead LV 40",   39, Right, { {38, {38}}, {39, {39}} }) && Passed;
+
+  // Two adjacent pairs 50 + 51 (via 50) and 52 + 53 (via 52): the charge of 51 must only end up on 50
+  Passed = Check("hit on LV 50, pairs 50+51 and 52+53",  50, Right, { {49, {49}}, {50, {50, 51}} }) && Passed;
+  Passed = Check("hit on LV 51, pairs 50+51 and 52+53",  51, Right, { {50, {50, 51}}, {52, {52}} }) && Passed;
+  Passed = Check("hit on LV 52, pairs 50+51 and 52+53",  52, Left,  { {50, {51}}, {52, {52, 53}} }) && Passed;
+
+  M.Finalize();
+  Reference.Finalize();
 
   return Passed;
 }
