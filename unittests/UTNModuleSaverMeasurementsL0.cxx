@@ -10,6 +10,7 @@
 
 
 // Standard libs:
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -90,7 +91,7 @@ class UTNModuleSaverMeasurementsL0 : public MUnitTest
   uint64_t ExtractBits(const vector<uint8_t>& Data, size_t Start, unsigned int NBits);
   //! Write one event with a fresh saver into the named temporary file and return the file content
   vector<uint8_t> WriteSingleEvent(const MString& Name, MReadOutAssembly& Event, bool& InitResult, bool& AnalyzeResult);
-  //! Return true if the bytes are exactly one CCSDS packet with the HITS/HLEN/ETYPE header
+  //! Return true if the bytes are exactly one CCSDS packet with the HITS (status byte + number of hits) and ETYPE header
   bool IsSinglePacket(const vector<uint8_t>& Bytes) const;
   //! Add a strip hit to the event
   MStripHit* AddStripHit(MReadOutAssembly& Event, unsigned int DetID, unsigned int StripID, bool IsLowVoltage, int ADC = 1000, int TAC = 2000);
@@ -182,7 +183,7 @@ vector<uint8_t> UTNModuleSaverMeasurementsL0::WriteSingleEvent(const MString& Na
 
 bool UTNModuleSaverMeasurementsL0::IsSinglePacket(const vector<uint8_t>& Bytes) const
 {
-  // Primary header (6) + secondary header (8) + TRUNC_TIME (4) + HITS/HLEN/ETYPE (3)
+  // Primary header (6) + secondary header (8) + TRUNC_TIME (4) + HITS (2: status byte + number of hits) + ETYPE (1)
   if (Bytes.size() < 21) return false;
   size_t Length = 6 + ((Bytes[4] << 8) | Bytes[5]) + 1;
   return Bytes.size() == Length;
@@ -489,7 +490,7 @@ bool UTNModuleSaverMeasurementsL0::TestPacketLayout()
     vector<uint8_t> Hit(B.begin() + 21, B.begin() + 27);
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The hit type is 0", ExtractBits(Hit, 0, 4) == 0) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The read-out ID 105 is used", ExtractBits(Hit, 5, 11) == 105) && Passed;
-    Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The fast timing bit is set", ExtractBits(Hit, 15, 1) == 1) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The fast timing bit is set", ExtractBits(Hit, 4, 1) == 1) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The ADC value is 4053", ExtractBits(Hit, 16, 14) == 4053) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "packet 1 hit", "The TAC value is 10452", ExtractBits(Hit, 30, 14) == 10452) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "packet 2", "The sequence count of the second packet is 1", (unsigned int) ((B[29] << 8) | B[30]), 0xC001u) && Passed;
@@ -536,21 +537,34 @@ bool UTNModuleSaverMeasurementsL0::TestFormatLimits()
 
   // Each scenario uses its own saver and file, so the result of one cannot hide the other
 
-  // 64 strip hits do not fit into the 6-bit HITS field
-  MReadOutAssembly Many;
-  Many.SetTimeRTS(MTime(1000, 0));
-  for (unsigned int i = 0; i < 64; ++i) AddStripHit(Many, 0, i % 10, (i % 2 == 0));
-  bool ManyInit = false;
-  bool ManyResult = false;
-  vector<uint8_t> BM = WriteSingleEvent("limits_many.bin", Many, ManyInit, ManyResult);
-  Passed = EvaluateTrue("Initialize()", "64 strip hits", "Initialize succeeds", ManyInit) && Passed;
-  if (ManyResult == true) {
-    Passed = EvaluateTrue("AnalyzeEvent()", "64 strip hits", "A complete packet is written", IsSinglePacket(BM)) && Passed;
-    if (IsSinglePacket(BM) == true) {
-      Passed = Evaluate("AnalyzeEvent()", "64 strip hits", "A written packet must contain the correct number of hits", (unsigned int) BM[19], 64u) && Passed;
+  // 256 strip hits do not fit into the 8-bit number of hits of an event: the event is split into two events with 255 and 1 hits
+  MReadOutAssembly Split;
+  Split.SetTimeRTS(MTime(1000, 0));
+  for (unsigned int i = 0; i < 256; ++i) AddStripHit(Split, 0, i % 10, (i % 2 == 0));
+  bool SplitInit = false;
+  bool SplitResult = false;
+  vector<uint8_t> BS = WriteSingleEvent("limits_split.bin", Split, SplitInit, SplitResult);
+  Passed = EvaluateTrue("Initialize()", "256 strip hits", "Initialize succeeds", SplitInit) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "256 strip hits", "AnalyzeEvent returns true", SplitResult) && Passed;
+
+  // Cut the file into the two packets, using the packet length of the first one
+  vector<uint8_t> First;
+  vector<uint8_t> Second;
+  if (BS.size() >= 21) {
+    size_t FirstLength = 6 + ((BS[4] << 8) | BS[5]) + 1;
+    if (FirstLength < BS.size()) {
+      First.assign(BS.begin(), BS.begin() + FirstLength);
+      Second.assign(BS.begin() + FirstLength, BS.end());
     }
-  } else {
-    Passed = Evaluate("AnalyzeEvent()", "64 strip hits", "A rejected event writes nothing", (unsigned int) BM.size(), 0u) && Passed;
+  }
+  Passed = EvaluateTrue("AnalyzeEvent()", "256 strip hits", "Two complete packets are written", IsSinglePacket(First) && IsSinglePacket(Second)) && Passed;
+  if (IsSinglePacket(First) == true && IsSinglePacket(Second) == true) {
+    Passed = Evaluate("AnalyzeEvent()", "256 strip hits, first event", "The status byte has the to be continued bit", (unsigned int) First[18], 0x02u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "256 strip hits, first event", "The event holds 255 hits", (unsigned int) First[19], 255u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "256 strip hits, second event", "The status byte of the last part has no to be continued bit", (unsigned int) Second[18], 0x00u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "256 strip hits, second event", "The event holds the last hit", (unsigned int) Second[19], 1u) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "256 strip hits", "Both events have the same TRUNC_TIME", equal(First.begin() + 14, First.begin() + 18, Second.begin() + 14)) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "256 strip hits", "Both events have the same ETYPE", (unsigned int) Second[20], (unsigned int) First[20]) && Passed;
   }
 
   // A strip hit which is not in the strip map
@@ -565,7 +579,7 @@ bool UTNModuleSaverMeasurementsL0::TestFormatLimits()
     // If a packet is written, the unknown strip must not appear in it under any read-out ID
     Passed = EvaluateTrue("AnalyzeEvent()", "strip not in the strip map", "A complete packet is written", IsSinglePacket(BU)) && Passed;
     if (IsSinglePacket(BU) == true) {
-      Passed = Evaluate("AnalyzeEvent()", "strip not in the strip map", "A strip which is not in the strip map is not silently written with another read-out ID", (unsigned int) (BU[18] >> 2), 0u) && Passed;
+      Passed = Evaluate("AnalyzeEvent()", "strip not in the strip map", "A strip which is not in the strip map is not silently written with another read-out ID", (unsigned int) BU[19], 0u) && Passed;
     }
   } else {
     Passed = EvaluateFalse("AnalyzeEvent()", "strip not in the strip map", "An event which writes nothing reports a failure", UnknownResult) && Passed;

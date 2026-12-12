@@ -181,9 +181,9 @@ vector<uint8_t> UTNModuleLoaderMeasurementsL0::CreatePacket(uint16_t APID, unsig
   P.push_back(0x00); P.push_back(0x00); P.push_back(0x00); P.push_back(0x00);
   // Trunc time
   P.push_back(0x00); P.push_back(0x00); P.push_back(0x00); P.push_back(0x00);
-  // HITS, HLEN, ETYPE
-  P.push_back(((NHits & 0x3F) << 2) | ((HitData.size() >> 8) & 0x3));
-  P.push_back(HitData.size() & 0xFF);
+  // HITS (status byte, number of hits), ETYPE
+  P.push_back(0x00);
+  P.push_back(NHits & 0xFF);
   P.push_back(EventType);
   P.insert(P.end(), HitData.begin(), HitData.end());
   return P;
@@ -471,7 +471,7 @@ bool UTNModuleLoaderMeasurementsL0::TestHandCraftedPackets()
 
   // Test pulser hit (type 3) with ROI 101, fast, ADC 1234, TAC 4321, followed by a normal hit with unknown ROI 999
   uint64_t Pulser = (uint64_t(0x3) << 40) | (uint64_t(1) << 39) | (uint64_t(101) << 28) | (uint64_t(1234) << 14) | uint64_t(4321);
-  uint64_t Unknown = (uint64_t(0x0) << 40) | (uint64_t(999) << 29) | (uint64_t(0) << 28) | (uint64_t(10) << 14) | uint64_t(20);
+  uint64_t Unknown = (uint64_t(0x0) << 40) | (uint64_t(0) << 39) | (uint64_t(999) << 28) | (uint64_t(10) << 14) | uint64_t(20);
   vector<uint8_t> HitData(11, 0);
   for (int i = 0; i < 44; ++i) {
     if ((Pulser >> (43 - i)) & 0x1) HitData[i/8] |= (1 << (7 - i % 8));

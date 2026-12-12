@@ -321,6 +321,41 @@ uint8_t MModuleSaverMeasurementsL0::GetStatusByte(uint8_t EventType)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// reusable write event method
+void MModuleSaverMeasurementsL0::WriteEventPacket(uint32_t Seconds, uint32_t Subseconds, uint32_t TruncTime, uint8_t Status, uint8_t HitCount, const std::vector<uint8_t>& HitData, uint8_t EventType)
+{
+  // calculate the length of the hit data in bytes 
+  uint16_t hitDataLength = HitData.size();
+  uint16_t packetDataLength = 8 + 4 + 2 + 1 + hitDataLength - 1;
+
+  // Write CCSDS Primary Header
+  WriteCCSDSPrimaryHeader(APID_DD, m_SequenceCount, packetDataLength);
+  m_SequenceCount = (m_SequenceCount + 1) & 0x3FFF;
+
+  // Write Secondary Header
+  WriteSecondaryHeader(Seconds, Subseconds);
+
+  // Write TRUNC_TIME (4 bytes)
+  WriteUInt32BE(TruncTime);
+
+  // Write status byte (1 byte)
+  m_OutFile.write(reinterpret_cast<char*>(&Status), 1);
+
+  // Write HITS number of hits (1 byte)
+  m_OutFile.write(reinterpret_cast<char*>(&HitCount), 1);
+
+  // Write ETYPE (1 byte)
+  m_OutFile.write(reinterpret_cast<char*>(&EventType), 1);
+
+  // Write HIT_DATA
+  if (!HitData.empty()) {
+    m_OutFile.write(reinterpret_cast<const char*>(HitData.data()), HitData.size());
+  }
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
 
 bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
 {
@@ -348,12 +383,14 @@ bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
   uint32_t subsec4MHz = (eventNanoseconds * 4) / 1000;
   uint32_t truncTime = (seconds10bit << 22) | (subsec4MHz & 0x3FFFFF);
 
+  uint8_t etype = GetEventType(Event);
+  uint8_t status = GetStatusByte(etype);
+
   // Collect all strip hits and pack them into a continuous bit stream
   unsigned int numHits = Event->GetNStripHits();
   std::vector<uint8_t> hitData;
   int bitOffset = 0;
-  int totalBits = 0;
-  unsigned int numWrittenHits = 0;
+  unsigned int hitsInEvent = 0;
 
   for (unsigned int i = 0; i < numHits; ++i) {
     MStripHit* hit = Event->GetStripHit(i);
@@ -379,62 +416,33 @@ bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
       continue;
     }
     int stripID = (int)m_StripMap.GetReadOutID(detID, hit->IsLowVoltageStrip(), stripNum);
-    ++numWrittenHits;
     bool fastTiming = hit->HasFastTiming();
     int adc = (int)hit->GetADCUnits();
     int tac = (int)hit->GetTAC();
 
+    // hitData reached MAX_HITS_PER_EVENT (currently 255), flush the hitData into the event, and continue the rest in the next packet
+    if (hitsInEvent == MAX_HITS_PER_EVENT) {
+      WriteEventPacket(eventSeconds, subsec40MHz, truncTime, status | STATUS_TO_BE_CONTINUED, hitsInEvent, hitData, etype);
+      hitData.clear();
+      bitOffset = 0;
+      hitsInEvent = 0;
+    }
+
     if (hit->IsGuardRing()) {
       uint32_t encoded = EncodeGuardRingHit(stripID, adc);
       PackBitsIntoBitstream(hitData, bitOffset, encoded, 24);
-      totalBits += 24;
     } else if (hit->IsNearestNeighbor()) {
       uint64_t encoded = EncodeNeighborHit(stripID, fastTiming, adc, tac);
       PackBitsIntoBitstream(hitData, bitOffset, encoded, 36);
-      totalBits += 36;
     } else {
       uint64_t encoded = EncodeNormalHit(stripID, fastTiming, adc, tac);
       PackBitsIntoBitstream(hitData, bitOffset, encoded, 44);
-      totalBits += 44;
     }
+    ++hitsInEvent;
   }
 
-  // get the length of hitData in bytes
-  uint16_t hitDataLength = (totalBits + 7) / 8;
-
-  // Build packet data: TRUNC_TIME: 4 bytes + HITS: 2 bytes (status byte + number of hits) + ETYPE: 1 byte + hit data
-  uint8_t etype = GetEventType(Event);
-  uint8_t status = GetStatusByte(etype);
-  uint8_t hitCount = numWrittenHits;
-  
-  // Calculate total packet data length (after primary header)
-  // = Secondary Header (8) + TRUNC_TIME (4) + HITS (2) + ETYPE (1) + hit data
-  uint16_t packetDataLength = 8 + 4 + 2 + 1 + hitDataLength - 1;
-
-  // Write CCSDS Primary Header
-  WriteCCSDSPrimaryHeader(APID_DD, m_SequenceCount, packetDataLength);
-  m_SequenceCount = (m_SequenceCount + 1) & 0x3FFF;
-
-  // Write Secondary Header
-  WriteSecondaryHeader(eventSeconds, subsec40MHz);
-
-  // Write TRUNC_TIME (4 bytes)
-  WriteUInt32BE(truncTime);
-
-  // Write status byte (1 bytes)
-  m_OutFile.write(reinterpret_cast<char*>(&status), 1);
-  
-  // Write HITS number of hits (1 bytes)
-
-  m_OutFile.write(reinterpret_cast<char*>(&hitCount), 1);
-  
-  // Write HITS ETYPE (1 bytes)
-  m_OutFile.write(reinterpret_cast<char*>(&etype), 1);
-
-  // Write HIT_DATA
-  if (!hitData.empty()) {
-    m_OutFile.write(reinterpret_cast<char*>(hitData.data()), hitData.size());
-  }
+  // Write the rest of the hitData into packet
+  WriteEventPacket(eventSeconds, subsec40MHz, truncTime, status, hitsInEvent, hitData, etype);
 
   Event->SetAnalysisProgress(MAssembly::c_EventSaver);
   m_TotalEventsWritten++;

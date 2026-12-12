@@ -78,6 +78,9 @@ class MModuleSaverMeasurementsL0 : public MModule
 
   // protected methods:
  protected:
+
+  //! A reusable method to write event or part of the event (max 255 hits) into a packet
+  void WriteEventPacket(uint32_t Seconds, uint32_t Subseconds, uint32_t TruncTime, uint8_t Status, uint8_t HitCount, const std::vector<uint8_t>& HitData, uint8_t EventType);
   //! Write CCSDS Primary Header
   void WriteCCSDSPrimaryHeader(uint16_t apid, uint16_t seqCount, uint16_t dataLength);
   //! Write Secondary Header (packet time)
@@ -135,6 +138,12 @@ class MModuleSaverMeasurementsL0 : public MModule
 
   //! ApID for DD packets (Compton events)
   static const uint16_t APID_DD = 0x0DD;
+
+  //! Based on the FEE-PL (Av-20), number of hits is a byte (max 255), the rest of the hits go to the next packet
+  static const unsigned int MAX_HITS_PER_EVENT = 255;
+
+  //! Status bit 1: the event continues in the next event
+  static const uint8_t STATUS_TO_BE_CONTINUED = 0x02;
 
 
 #ifdef ___CLING___
