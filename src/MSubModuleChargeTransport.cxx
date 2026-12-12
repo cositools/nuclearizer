@@ -177,12 +177,20 @@ bool MSubModuleChargeTransport::Initialize()
     return false;
   }
 
-  // Load the shorted strips from the disabled strps file
-  if (DepthCalibration.LoadDisabledStripsFile(m_DisabledStripsFileName) == true) {
-    m_DisabledStrips = DepthCalibration.GetDisabledStrips();
-    m_ShortedStrips = DepthCalibration.GetShortedStrips();
+  // Load the disabled and shorted strips from the disabled strips file (optional)
+  m_DisabledStrips.clear();
+  m_ShortedStrips.clear();
+  if (m_DisabledStripsFileName.IsEmpty() == false) {
+    if (DepthCalibration.LoadDisabledStripsFile(m_DisabledStripsFileName) == true) {
+      m_DisabledStrips = DepthCalibration.GetDisabledStrips();
+      m_ShortedStrips = DepthCalibration.GetShortedStrips();
+    } else {
+      return false;
+    }
   } else {
-    return false;
+    if (g_Verbosity >= c_Warning) {
+      cout << "WARNING in MSubModuleChargeTransport: No disabled strips file given - all strips are treated as active" << endl;
+    }
   }
 
   // Load CTD-to-depth splines
@@ -560,6 +568,9 @@ void MSubModuleChargeTransport::Finalize()
   }
   m_ElectronDriftSplines.clear();
   m_HoleDriftSplines.clear();
+
+  m_DisabledStrips.clear();
+  m_ShortedStrips.clear();
 
   MSubModule::Finalize();
 }
