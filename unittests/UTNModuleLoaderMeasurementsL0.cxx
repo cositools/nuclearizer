@@ -377,7 +377,7 @@ bool UTNModuleLoaderMeasurementsL0::TestRoundTrip()
   Passed = Evaluate("AnalyzeEvent()", "three packets", "Three events are read", (unsigned int) Read.size(), 3u) && Passed;
   if (Read.size() >= 1) {
     MReadOutAssembly* R = Read[0];
-    Passed = Evaluate("AnalyzeEvent()", "event 1", "The event ID is the packet number 1", R->GetID(), (unsigned long) 1) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "event 1", "The event ID is the event number 1", R->GetID(), (unsigned long) 1) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "event 1", "The event loader analysis progress is set", R->HasAnalysisProgress(MAssembly::c_EventLoader)) && Passed;
     Passed = EvaluateNear("AnalyzeEvent()", "event 1", "The RTS time survives within 25 ns", R->GetTimeRTS().GetAsDouble(), 1000.5, 3e-8) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "event 1", "Three strip hits are read", R->GetNStripHits(), 3u) && Passed;
@@ -400,7 +400,7 @@ bool UTNModuleLoaderMeasurementsL0::TestRoundTrip()
   }
   if (Read.size() >= 2) {
     MReadOutAssembly* R = Read[1];
-    Passed = Evaluate("AnalyzeEvent()", "event 2", "The event ID is the packet number 2", R->GetID(), (unsigned long) 2) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "event 2", "The event ID is the event number 2", R->GetID(), (unsigned long) 2) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "event 2", "Two strip hits are read", R->GetNStripHits(), 2u) && Passed;
     if (R->GetNStripHits() == 2) {
       Passed = Evaluate("AnalyzeEvent()", "event 2", "The strip hits are in detector 1", R->GetStripHit(0)->GetDetectorID(), 1u) && Passed;
@@ -421,6 +421,29 @@ bool UTNModuleLoaderMeasurementsL0::TestRoundTrip()
 
   for (MReadOutAssembly* E : Written) delete E;
   for (MReadOutAssembly* E : Read) delete E;
+
+  // Create an event with 300 strip hits, which splits into (255 + 45) and is joined back by the loader
+  MReadOutAssembly* Big = new MReadOutAssembly();
+  Big->SetTimeRTS(MTime(1000, 0));
+  for (unsigned int i = 0; i < 300; ++i) AddStripHit(*Big, 0, i % 10, (i % 2 == 0), 1000 + i, 2000);
+
+  // Create a second normal event with 56 strip hits
+  MReadOutAssembly* Normal = new MReadOutAssembly();
+  Normal->SetTimeRTS(MTime(1001, 0));
+  for (unsigned int i = 0; i < 56; ++i) AddStripHit(*Normal, 1, i % 10, (i % 2 == 0), 100 + i, 200);
+  vector<MReadOutAssembly*> SplitWritten = { Big, Normal };
+
+  MString SplitFile = WriteWithSaver("roundtrip_split.bin", SplitWritten);
+  vector<MReadOutAssembly*> SplitRead = ReadAll(SplitFile, WriteStripMap());
+  Passed = Evaluate("AnalyzeEvent()", "300 + 56 strip hits", "Two events are read", (unsigned int) SplitRead.size(), 2u) && Passed;
+
+  if (SplitRead.size() == 2) {
+    Passed = Evaluate("AnalyzeEvent()", "300 + 56 strip hits", "All 300 strip hits are in the first event", SplitRead[0]->GetNStripHits(), 300u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "300 + 56 strip hits", "All 56 strip hits are in the second event", SplitRead[1]->GetNStripHits(), 56u) && Passed;
+  }
+
+  for (MReadOutAssembly* E : SplitWritten) delete E;
+  for (MReadOutAssembly* E : SplitRead) delete E;
 
   return Passed;
 }

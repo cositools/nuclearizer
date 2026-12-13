@@ -97,6 +97,10 @@ public:
     return result;
   }
 
+  size_t BitsRead() const {
+    return m_BytePos * 8 + m_BitPos;
+  }
+
   size_t BitsRemaining() const {
     if (m_BytePos >= m_Data.size()) return 0;
     return (m_Data.size() - m_BytePos) * 8 - m_BitPos;
@@ -127,6 +131,10 @@ MModuleLoaderMeasurementsL0::MModuleLoaderMeasurementsL0() : MModuleLoaderMeasur
 
   m_StripMapLoaded = false;
   m_PacketsRead = 0;
+  m_EventCount = 0;
+  m_EventBeginPos = 0;
+  m_PacketSeconds = 0;
+  m_PacketSubSecond = 0;
   m_NEventsOnlyUnknownDetectors = 0;
 }
 
@@ -149,6 +157,11 @@ bool MModuleLoaderMeasurementsL0::Initialize()
   m_InFile.clear();
   m_StripMapLoaded = false;
   m_PacketsRead = 0;
+  m_EventCount = 0;
+  m_PacketData.clear();
+  m_EventBeginPos = 0;
+  m_PacketSeconds = 0;
+  m_PacketSubSecond = 0;
   m_NEventsOnlyUnknownDetectors = 0;
 
   if (m_FileName == "") {
@@ -227,16 +240,65 @@ bool MModuleLoaderMeasurementsL0::OpenL0File(MString FileName)
 
 bool MModuleLoaderMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
 {
-  if (ReadNextPacket(Event) == false) {
-    if (g_Verbosity >= c_Info) cout<<m_XmlTag<<": No more packets!"<<endl;
-    m_IsFinished = true;
-    return false;
+  // check if the remaining packet data is still enough for another event,
+  // if no, read the next packet,
+  // if yes, continue reading this packet (read the next event)
+  if (m_PacketData.size() < m_EventBeginPos + 7) {
+    if (ReadNextPacket() == false) {
+      if (g_Verbosity >= c_Info) cout<<m_XmlTag<<": No more packets!"<<endl;
+      m_IsFinished = true;
+      return false;
+    }
   }
 
-  ++m_PacketsRead;
+  ++m_EventCount;
 
-  // set the current packet # as the event ID
-  Event->SetID(m_PacketsRead);
+  Event->SetID(m_EventCount);
+
+  // get the truncTime of the current event
+  uint32_t truncTime = (uint32_t(m_PacketData[m_EventBeginPos]) << 24) | (uint32_t(m_PacketData[m_EventBeginPos+1]) << 16) |
+                       (uint32_t(m_PacketData[m_EventBeginPos+2]) <<  8) |  uint32_t(m_PacketData[m_EventBeginPos+3]);
+  uint8_t etype = m_PacketData[m_EventBeginPos+6];
+
+  // Build GPS MTime from seconds and subseconds, then convert and set to RTS
+  // Subseconds are 40 MHz DCB ticks → ns = ticks * 25
+  long int pktNanoseconds = (long int)m_PacketSubSecond * 25;
+  MTime gpsTime((long int)m_PacketSeconds, pktNanoseconds);
+  Event->SetTimeRTS(Event->ComputeRTSfromGPSTime(gpsTime));
+
+  // event types distinguish guard-ring, hard shield, and soft shield vetoes.
+  Event->SetGuardRingVeto((etype >= 0x03 && etype <= 0x05) || etype == 0x0C);
+  Event->SetShieldVeto(etype >= 0x06 && etype <= 0x0B);
+  Event->SetOnboardEventType(etype);
+
+  // keep reading all the hits that belong to the same event
+  while (true) {
+    // get the status and hits from the event's byte 4 and 5
+    uint8_t status = m_PacketData[m_EventBeginPos+4];
+    unsigned int numHits = m_PacketData[m_EventBeginPos+5];
+
+    // keep the unread data in hitData
+    std::vector<uint8_t> hitData(m_PacketData.begin() + m_EventBeginPos + 7, m_PacketData.end());
+
+    // Add this part's hits to Event, tell DecodeHitData to read numHits
+    size_t HitBytes = DecodeHitData(hitData, numHits, Event);
+
+    // Move the index to the next event
+    m_EventBeginPos += 7 + HitBytes;
+
+    // if the status bit 1 == 0 -> we finished reading all the hits that belong to this event
+    if ((status & 0x02) == 0) break;
+
+    // Load the next packet because the same event can be written in the next packet
+    if (ReadNextPacket() == false) break;
+
+    // get the truncTime of the next event
+    uint32_t NextTruncTime = (uint32_t(m_PacketData[m_EventBeginPos]) << 24) | (uint32_t(m_PacketData[m_EventBeginPos+1]) << 16) |
+                             (uint32_t(m_PacketData[m_EventBeginPos+2]) <<  8) |  uint32_t(m_PacketData[m_EventBeginPos+3]);
+
+    // if they have the same TRUNC_TIME, the next loop will add the next part's hits to the same Event
+    if (NextTruncTime != truncTime) break;
+  }
 
   if (Event->GetNStripHits() == 0) {
     if (Event->HasUnknownDetector_QualityFlag() == true) {
@@ -256,7 +318,7 @@ bool MModuleLoaderMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MModuleLoaderMeasurementsL0::ReadNextPacket(MReadOutAssembly* Event)
+bool MModuleLoaderMeasurementsL0::ReadNextPacket()
 {
   // Read the 6-byte CCSDS primary header
   uint8_t priHdr[CCSDS_PRIMARY_HEADER_SIZE];
@@ -313,32 +375,12 @@ bool MModuleLoaderMeasurementsL0::ReadNextPacket(MReadOutAssembly* Event)
     return false;
   }
 
-  uint32_t truncTime = (uint32_t(rest[cursor]) << 24) | (uint32_t(rest[cursor+1]) << 16) |
-                       (uint32_t(rest[cursor+2]) <<  8) |  uint32_t(rest[cursor+3]);
-  cursor += 4;
+  ++m_PacketsRead;
 
-  uint8_t status = rest[cursor];
-  unsigned int hits = rest[cursor+1];
-  uint8_t etype = rest[cursor+2];
-  cursor += 3;
-  
-  std::vector<uint8_t> hitData(rest.begin() + cursor, rest.end());
-
-  // Build GPS MTime from seconds and subseconds, then convert and set to RTS
-  // Subseconds are 40 MHz DCB ticks → ns = ticks * 25
-  long int pktNanoseconds = (long int)pktSubseconds * 25;
-  MTime gpsTime((long int)pktSeconds, pktNanoseconds);
-  Event->SetTimeRTS(Event->ComputeRTSfromGPSTime(gpsTime));
-
-  // event types distinguish guard-ring, hard shield, and soft shield vetoes.
-  Event->SetGuardRingVeto((etype >= 0x03 && etype <= 0x05) || etype == 0x0C);
-  Event->SetShieldVeto(etype >= 0x06 && etype <= 0x0B);
-  Event->SetOnboardEventType(etype);
-
-  // Decode the bit-packed HIT_DATA into individual MStripHit objects on the event
-  if (DecodeHitData(hitData, hits, Event) == false) {
-    return false;
-  }
+  m_PacketData = rest;
+  m_EventBeginPos = cursor;
+  m_PacketSeconds = pktSeconds;
+  m_PacketSubSecond = pktSubseconds;
 
   return true;
 }
@@ -347,7 +389,7 @@ bool MModuleLoaderMeasurementsL0::ReadNextPacket(MReadOutAssembly* Event)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MModuleLoaderMeasurementsL0::DecodeHitData(const std::vector<uint8_t>& hitData,
+size_t MModuleLoaderMeasurementsL0::DecodeHitData(const std::vector<uint8_t>& hitData,
                                                 unsigned int expectedHits,
                                                 MReadOutAssembly* Event)
 {
@@ -456,15 +498,17 @@ bool MModuleLoaderMeasurementsL0::DecodeHitData(const std::vector<uint8_t>& hitD
     ++parsed;
   }
 
-  if (parsed != expectedHits && g_Verbosity >= c_Warning) {
-    cout<<m_XmlTag<<": Expected "<<expectedHits<<" hits but parsed "<<parsed<<endl;
-  }
-
   for (unsigned int DetID : UnknownDetectorIDs) {
     Event->SetUnknownDetector_QualityFlag(MString("Strip hits removed from unknown detector ID ") + DetID);
   }
 
-  return true;
+  // parsed result does not match expected, skip this packet
+  if (parsed != expectedHits) {
+    if (g_Verbosity >= c_Warning) cout<<m_XmlTag<<": Expected "<<expectedHits<<" hits but parsed "<<parsed<<endl;
+    return hitData.size();
+  }
+
+  return (br.BitsRead() + 7) / 8;
 }
 
 
