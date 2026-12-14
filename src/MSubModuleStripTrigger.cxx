@@ -98,7 +98,7 @@ bool MSubModuleStripTrigger::Initialize()
   // Initialize the module
 
   // Timing parameters must be supplied by a deadtime file.
-  if (m_DeadtimeFileName.IsEmpty()) {
+  if (m_DeadtimeFileName.IsEmpty() == true) {
     if (g_Verbosity >= c_Error) cout << m_Name << ": A deadtime parameters file is required" << endl;
     return false;
   }

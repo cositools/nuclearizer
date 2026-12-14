@@ -96,7 +96,7 @@ bool MSubModuleShieldTrigger::Initialize()
   // Initialize the module
 
   // Timing parameters must be supplied by a deadtime file.
-  if (m_DeadtimeFileName.IsEmpty()) {
+  if (m_DeadtimeFileName.IsEmpty() == true) {
     if (g_Verbosity >= c_Error) cout << m_Name << ": A deadtime parameters file is required" << endl;
     return false;
   }
@@ -234,7 +234,7 @@ bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
       }
 
       // Check deadtime conditions
-      if (m_ShieldHitCrystalID[ShieldDetGroup].empty() ||
+      if (m_ShieldHitCrystalID[ShieldDetGroup].empty() == true ||
           m_EventTime > (m_ShieldLastHitTime[ShieldDetGroup] + m_ShieldDeadtime[ShieldDetGroup])) {
         // Event occurred after deadtime - start new veto window
         m_ShieldHitCrystalID[ShieldDetGroup].clear();
@@ -319,7 +319,7 @@ bool MSubModuleShieldTrigger::AnalyzeEvent(MReadOutAssembly* Event)
   // Retain a panel's channels through its complete readout and veto window.
   // Once expired, account for its dead time exactly once and discard its state.
   for (int group = 0; group < nShieldPanels; ++group) {
-    if (!m_ShieldHitCrystalID[group].empty() &&
+    if (m_ShieldHitCrystalID[group].empty() == false &&
         m_EventTime > m_ShieldLastHitTime[group] + m_ShieldDeadtime[group] +
           std::max(0.0, m_ShieldVetoWindowDelta)) {
       m_TotalShieldDeadtime[group] += m_ShieldDeadtime[group];
@@ -336,7 +336,7 @@ bool MSubModuleShieldTrigger::AnalyzeEvent(MReadOutAssembly* Event)
   double maxDeadTimeEnd = 0.0;
   double maxVetoEnd = -std::numeric_limits<double>::infinity();
   for (int group = 0; group < nShieldPanels; ++group) {
-    if (m_ShieldHitCrystalID[group].empty()) continue;
+    if (m_ShieldHitCrystalID[group].empty() == true) continue;
 
     double DeadTimeEnd = m_ShieldLastHitTime[group] + m_ShieldDeadtime[group];
     maxDeadTimeEnd = std::max(maxDeadTimeEnd, DeadTimeEnd);
