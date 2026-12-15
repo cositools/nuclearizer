@@ -271,7 +271,7 @@ double MSubModuleACSEnergyCorrection::NoiseACSEnergyFWHM(double Energy, MString 
     FWHM_value = GaussFWHM->Eval(Energy); 
   } else {
       if (g_Verbosity >= c_Error) {
-          cout << "ERROR: FWHM correction not found for ACS " << DetectorID << ", " << CrystalID << " and voxel (" << VoxelXID << "," << VoxelYID << "," << VoxelZID << ")" << endl;
+          cout << "ERROR: FWHM correction not found for ACS " << DetectorID << " - " << CrystalID << " and voxel (" << VoxelXID << "," << VoxelYID << "," << VoxelZID << ")" << endl;
       }
       return FWHMNoiseDefault;
   }

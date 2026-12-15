@@ -117,13 +117,13 @@ bool MSubModuleACSReadout::AnalyzeEvent(MReadOutAssembly* Event)
     double ADC = GetADC(CrystalHit.m_Energy, CrystalHit.m_DetectorID, CrystalHit.m_CrystalID);
 
     if (ADC > m_MaxADCRange) {
-      if (g_Verbosity >= c_Warning) cout << "ACS ADC value above the maximum range defined as "
+      if (g_Verbosity >= c_Warning) cout << "ACS has ADC value above the maximum range defined as "
                                           << m_MaxADCRange << endl;
       ADC = m_MaxADCRange;
     }
 
     if (ADC < 0.0) {
-      if (g_Verbosity >= c_Warning) cout << "ACS ADC value below 0, set to 0" << endl;
+      if (g_Verbosity >= c_Warning) cout << "ACS has ADC value below 0, set to 0" << endl;
       ADC = 0.0;
     }
 
@@ -156,9 +156,9 @@ double MSubModuleACSReadout::GetADC(double Energy,
   // The two-argument constructor intentionally creates a detector/crystal-only map key.
   const MReadOutElementVoxel3D ReadOutElement(DetectorID, CrystalID);
 
-  const auto CalibrationIterator = m_ADCCalibration.find(ReadOutElement);
-  if (CalibrationIterator == m_ADCCalibration.end()) {
-    if (g_Verbosity >= c_Error) cout << "ERROR: ACS ADC calibration not found for detector "
+  const auto CalibrationIterator = m_ACSEnergyCalibration.find(ReadOutElement);
+  if (CalibrationIterator == m_ACSEnergyCalibration.end()) {
+    if (g_Verbosity >= c_Error) cout << "ERROR: ACS energy-to-ADC calibration not found for detector "
                                       << DetectorID << " and crystal " << CrystalID << endl;
     return 0.0;
   }
@@ -190,7 +190,7 @@ double MSubModuleACSReadout::GetADC(double Energy,
 bool MSubModuleACSReadout::ParseACSReadoutFile()
 {
 
-  m_ADCCalibration.clear();
+  m_ACSEnergyCalibration.clear();
 
   if (m_ACSEnergyCalibrationFileName == "") {
     if (g_Verbosity >= c_Error) cout << "ERROR: ACS readout calibration filename is empty." << endl;
@@ -245,14 +245,14 @@ bool MSubModuleACSReadout::ParseACSReadoutFile()
     unsigned int CrystalID = ChannelTokenizer.GetTokenAtAsUnsignedInt(1);
 
     // ADC = a*Energy^2 + b*Energy + c
-    ACSCalibration Calibration;
+    ACSEnergyCalibration Calibration;
     Calibration.m_QuadraticCoefficient = Parser.GetTokenizerAt(i)->GetTokenAtAsDouble(m_QuadraticCoefficientColumn);
     Calibration.m_LinearCoefficient = Parser.GetTokenizerAt(i)->GetTokenAtAsDouble(m_LinearCoefficientColumn);
     Calibration.m_ConstantCoefficient = Parser.GetTokenizerAt(i)->GetTokenAtAsDouble(m_ConstantCoefficientColumn);
 
     MReadOutElementVoxel3D ReadOutElement(DetectorID, CrystalID);
 
-    if (m_ADCCalibration.find(ReadOutElement) != m_ADCCalibration.end()) {
+    if (m_ACSEnergyCalibration.find(ReadOutElement) != m_ACSEnergyCalibration.end()) {
       if (g_Verbosity >= c_Warning) {
         cout << "WARNING: Duplicate ACS calibration for detector " << DetectorID
              << " and crystal " << CrystalID << " on line " << i
@@ -260,7 +260,7 @@ bool MSubModuleACSReadout::ParseACSReadoutFile()
       }
     }
 
-    m_ADCCalibration[ReadOutElement] = Calibration;
+    m_ACSEnergyCalibration[ReadOutElement] = Calibration;
 
     ++Parsed;
   }

@@ -101,7 +101,7 @@ class MSubModuleACSReadout : public MSubModule
   // private members:
  private:
   //! Calibration data for ADC = A*Energy^2 + B*Energy + C
-  struct ACSCalibration
+  struct ACSEnergyCalibration
   {
     //! Quadratic coefficient A
     double m_QuadraticCoefficient = 0.0;
@@ -112,7 +112,7 @@ class MSubModuleACSReadout : public MSubModule
   };
 
   //! Calibration indexed by crystal-only MReadOutElementVoxel3D keys (detector ID + crystal ID)
-  std::map<MReadOutElementVoxel3D, ACSCalibration> m_ADCCalibration;
+  std::map<MReadOutElementVoxel3D, ACSEnergyCalibration> m_ACSEnergyCalibration;
 
   //! Number of columns expected in the NRL ACS calibration CSV
   static constexpr unsigned int m_NumberOfCSVColumns = 16;
