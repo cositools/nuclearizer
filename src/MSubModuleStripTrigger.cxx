@@ -401,6 +401,11 @@ bool MSubModuleStripTrigger::AnalyzeEvent(MReadOutAssembly* Event)
   // Process strip hits and calculate deadtime
   ProcessStripHits(Event);
 
+  // Single-sided readouts also make the electronics busy.
+  if (m_StripsCurrentDeadtime > 0) {
+    m_DeadTimeEnd = MTime(m_ASICLastHitTime + m_StripsCurrentDeadtime);
+  }
+
   // Check if we have valid trigger conditions (at least one strip on each side)
   if (!CheckTriggerConditions(Event)) {
     // No valid trigger - all strips removed
@@ -429,11 +434,6 @@ bool MSubModuleStripTrigger::AnalyzeEvent(MReadOutAssembly* Event)
   }
   if (m_EventTime > m_LastTime) {
     m_LastTime = m_EventTime;
-  }
-
-  // Set dead time end
-  if (m_StripsCurrentDeadtime > 0) {
-    m_DeadTimeEnd = MTime(m_ASICLastHitTime + m_StripsCurrentDeadtime);
   }
 
   return true;

@@ -280,6 +280,8 @@ bool UTNSubModuleStripTrigger::TestTriggerCondition()
   N.Clear();
   N.AnalyzeEvent(&F);
   Passed = Evaluate("AnalyzeEvent()", "LV only", "All hits are removed", F.GetNDEEStripHitsLV() + F.GetNDEEStripHitsHV(), 0u) && Passed;
+  Passed = EvaluateNear("GetStripDeadTimeEnd()", "LV only", "Two readout channels cause 12 us of dead time without a two-sided trigger", N.GetStripDeadTimeEnd().GetAsDouble(), 20.0 + 12e-6, 2e-9) && Passed;
+  Passed = Evaluate("GetTriggerRate()", "LV only", "The single-sided event does not count as a trigger", N.GetTriggerRate(2), 0) && Passed;
 
   M.Finalize();
   N.Finalize();
