@@ -212,6 +212,7 @@ bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
       }
       else if (DetectorID == "Y0" || (DetectorID == "Z0" && CrystalID == 4)) {
         ShieldDetGroup = 2;
+        if (DetectorID == "Z0") ReadoutCrystalID = 3;
       }
       else if (DetectorID == "Y1" || (DetectorID == "Z1" && CrystalID == 0)) {
         ShieldDetGroup = 3;
@@ -223,6 +224,7 @@ bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
       }
       else if (DetectorID == "Z1" && CrystalID >= 1 && CrystalID <= 4) {
         ShieldDetGroup = 5;
+        ReadoutCrystalID = CrystalID - 1;
       }
       else {
         if (g_Verbosity >= c_Warning) {
@@ -291,6 +293,13 @@ bool MSubModuleShieldTrigger::ParseDeadtimeFile()
   if (ShieldTokenizer->GetNTokens() != 5) {
     if (g_Verbosity >= c_Error) cout << m_Name << ": Shield deadtime row must contain exactly 5 values" << endl;
     return false;
+  }
+
+  for (unsigned int i = 0; i < 5; ++i) {
+    if (ShieldTokenizer->GetTokenAtAsString(i).IsNumber() == false) {
+      if (g_Verbosity >= c_Error) cout << m_Name << ": Shield deadtime value " << i + 1 << " must be a valid number" << endl;
+      return false;
+    }
   }
 
   m_ASICDeadTimePerChannel = ShieldTokenizer->GetTokenAtAsDouble(0);

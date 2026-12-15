@@ -208,6 +208,14 @@ bool UTNSubModuleShieldTrigger::TestInitialize()
   Passed = EvaluateFalse("Initialize()", "file without shield rows", "Initialize returns false", ShortResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "shield row with 3 values", "Initialize returns false", WrongResult) && Passed;
 
+  for (const MString& Token : { MString("invalid"), MString("0.5e-6junk") }) {
+    MString FileName = GetTemporaryFileName("nonnumeric.txt");
+    if (WriteTextFile(FileName, MString("# strip\n1 2 3 4 5\n# shield\n1e-6 5e-6 1e-6 2e-6 ") + Token + "\n") == false) return false;
+    MSubModuleShieldTrigger Invalid;
+    Invalid.SetDeadtimeFileName(FileName);
+    Passed = EvaluateFalse("Initialize()", Token, "A five-token row with an invalid number is rejected", Invalid.Initialize()) && Passed;
+  }
+
   MSubModuleShieldTrigger Good;
   Passed = EvaluateTrue("Initialize()", "valid file", "Initialize succeeds", InitializeStandard(Good)) && Passed;
 

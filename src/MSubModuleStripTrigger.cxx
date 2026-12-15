@@ -511,6 +511,13 @@ bool MSubModuleStripTrigger::ParseDeadtimeFile()
     return false;
   }
 
+  for (unsigned int i = 0; i < 5; ++i) {
+    if (StripTokenizer->GetTokenAtAsString(i).IsNumber() == false) {
+      if (g_Verbosity >= c_Error) cout << m_Name << ": Strip deadtime value " << i + 1 << " must be a valid number" << endl;
+      return false;
+    }
+  }
+
   m_StripCoincidenceWindowFromFile = StripTokenizer->GetTokenAtAsDouble(0);
   m_ASICDeadTimePerChannelFromFile = StripTokenizer->GetTokenAtAsDouble(1);
   m_StripDelayAfter1FromFile = StripTokenizer->GetTokenAtAsDouble(2);

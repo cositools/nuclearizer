@@ -227,6 +227,14 @@ bool UTNSubModuleStripTrigger::TestInitialize()
   });
   Passed = EvaluateTrue("Initialize()", "dead time file with two of five values", "Initialize returns false without crashing", FewRejected) && Passed;
 
+  for (const MString& Token : { MString("invalid"), MString("5e-6junk") }) {
+    MString FileName = GetTemporaryFileName("nonnumeric.txt");
+    if (WriteTextFile(FileName, MString("# strip\n1e-6 2e-6 3e-6 4e-6 ") + Token + "\n") == false) return false;
+    MSubModuleStripTrigger Invalid;
+    Invalid.SetDeadtimeFileName(FileName);
+    Passed = EvaluateFalse("Initialize()", Token, "A five-token row with an invalid number is rejected", Invalid.Initialize()) && Passed;
+  }
+
   MSubModuleStripTrigger Good;
   Passed = EvaluateTrue("Initialize()", "dead time file", "Initialize succeeds", InitializeModule(Good)) && Passed;
 
