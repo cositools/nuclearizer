@@ -1,5 +1,5 @@
 /*
- * UTNSubModuleShieldReadout.cxx
+ * UTNSubModuleACSReadout.cxx
  *
  * Copyright (C) by Andreas Zoglauer.
  * All rights reserved.
@@ -20,19 +20,19 @@ using namespace std;
 #include "MXmlNode.h"
 
 // Nuclearizer:
-#include "MSubModuleShieldReadout.h"
+#include "MSubModuleACSReadout.h"
 #include "MReadOutAssembly.h"
 #include "MDEECrystalHit.h"
 
 
-//! Unit test class for MSubModuleShieldReadout
-class UTNSubModuleShieldReadout : public MUnitTest
+//! Unit test class for MSubModuleACSReadout
+class UTNSubModuleACSReadout : public MUnitTest
 {
  public:
   //! Default constructor
-  UTNSubModuleShieldReadout() : MUnitTest("UTNSubModuleShieldReadout") {}
+  UTNSubModuleACSReadout() : MUnitTest("UTNSubModuleACSReadout") {}
   //! Default destructor
-  virtual ~UTNSubModuleShieldReadout() {}
+  virtual ~UTNSubModuleACSReadout() {}
 
   //! Run all tests
   virtual bool Run();
@@ -60,14 +60,14 @@ class UTNSubModuleShieldReadout : public MUnitTest
   //! Return one line of the NRL calibration CSV with 16 columns: ADC = A*Energy^2 + B*Energy + C
   MString CalibrationLine(const MString& Channel, const MString& A, const MString& B, const MString& C) const;
   //! Convert one energy deposit in the given crystal and return its ADC value
-  unsigned int ConvertEnergy(MSubModuleShieldReadout& M, const MString& DetectorID, unsigned int CrystalID, double Energy) const;
+  unsigned int ConvertEnergy(MSubModuleACSReadout& M, const MString& DetectorID, unsigned int CrystalID, double Energy) const;
 };
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::Run()
+bool UTNSubModuleACSReadout::Run()
 {
   bool Passed = true;
 
@@ -89,7 +89,7 @@ bool UTNSubModuleShieldReadout::Run()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNSubModuleShieldReadout::CalibrationHeader() const
+MString UTNSubModuleACSReadout::CalibrationHeader() const
 {
   // The two header lines of the NRL calibration CSV, which the module skips by their first token
   MString Header = "Detector Meta Data,,,,,,,,ADC to Energy Fit Parameters (ax^2 + bx + c),,,,,,Resolution,\n";
@@ -101,7 +101,7 @@ MString UTNSubModuleShieldReadout::CalibrationHeader() const
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNSubModuleShieldReadout::CalibrationLine(const MString& Channel, const MString& A, const MString& B, const MString& C) const
+MString UTNSubModuleACSReadout::CalibrationLine(const MString& Channel, const MString& A, const MString& B, const MString& C) const
 {
   // Columns: the channel (e.g. X0-3) is in column 2, the coefficients a, b, c in the columns 8, 10, 12,
   // all other columns are not used by the module
@@ -112,7 +112,7 @@ MString UTNSubModuleShieldReadout::CalibrationLine(const MString& Channel, const
 ////////////////////////////////////////////////////////////////////////////////
 
 
-unsigned int UTNSubModuleShieldReadout::ConvertEnergy(MSubModuleShieldReadout& M, const MString& DetectorID, unsigned int CrystalID, double Energy) const
+unsigned int UTNSubModuleACSReadout::ConvertEnergy(MSubModuleACSReadout& M, const MString& DetectorID, unsigned int CrystalID, double Energy) const
 {
   // The module identifies the crystal by m_DetectorID and m_CrystalID of the DEE crystal hit
   MReadOutAssembly E;
@@ -131,17 +131,17 @@ unsigned int UTNSubModuleShieldReadout::ConvertEnergy(MSubModuleShieldReadout& M
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestDefaultConstruction()
+bool UTNSubModuleACSReadout::TestDefaultConstruction()
 {
   bool Passed = true;
 
-  MSubModuleShieldReadout M;
-  Passed = Evaluate("MSubModuleShieldReadout()", "default", "The default calibration file name is empty", M.GetShieldEnergyCalibrationFileName(), MString("")) && Passed;
+  MSubModuleACSReadout M;
+  Passed = Evaluate("MSubModuleACSReadout()", "default", "The default calibration file name is empty", M.GetACSEnergyCalibrationFileName(), MString("")) && Passed;
 
   // Clear() resets the event data only, the configuration is kept
-  M.SetShieldEnergyCalibrationFileName("calibration.csv");
+  M.SetACSEnergyCalibrationFileName("calibration.csv");
   M.Clear();
-  Passed = Evaluate("Clear()", "file name set", "Clear() keeps the calibration file name", M.GetShieldEnergyCalibrationFileName(), MString("calibration.csv")) && Passed;
+  Passed = Evaluate("Clear()", "file name set", "Clear() keeps the calibration file name", M.GetACSEnergyCalibrationFileName(), MString("calibration.csv")) && Passed;
 
   return Passed;
 }
@@ -150,13 +150,13 @@ bool UTNSubModuleShieldReadout::TestDefaultConstruction()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestGettersSetters()
+bool UTNSubModuleACSReadout::TestGettersSetters()
 {
   bool Passed = true;
 
-  MSubModuleShieldReadout M;
-  M.SetShieldEnergyCalibrationFileName("ShieldEnergyCalibration_NRL.csv");
-  Passed = Evaluate("SetShieldEnergyCalibrationFileName/GetShieldEnergyCalibrationFileName", "ShieldEnergyCalibration_NRL.csv", "Returns the set name", M.GetShieldEnergyCalibrationFileName(), MString("ShieldEnergyCalibration_NRL.csv")) && Passed;
+  MSubModuleACSReadout M;
+  M.SetACSEnergyCalibrationFileName("ACSEnergyCalibration_NRL.csv");
+  Passed = Evaluate("SetACSEnergyCalibrationFileName/GetACSEnergyCalibrationFileName", "ACSEnergyCalibration_NRL.csv", "Returns the set name", M.GetACSEnergyCalibrationFileName(), MString("ACSEnergyCalibration_NRL.csv")) && Passed;
 
   return Passed;
 }
@@ -165,29 +165,29 @@ bool UTNSubModuleShieldReadout::TestGettersSetters()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestXmlConfiguration()
+bool UTNSubModuleACSReadout::TestXmlConfiguration()
 {
   bool Passed = true;
 
-  MSubModuleShieldReadout Writer;
-  Writer.SetShieldEnergyCalibrationFileName("/d/shield.csv");
+  MSubModuleACSReadout Writer;
+  Writer.SetACSEnergyCalibrationFileName("/d/acs.csv");
   MXmlNode* Node = new MXmlNode(nullptr, "DEE");
   Passed = EvaluateTrue("CreateXmlConfiguration()", "mother node", "The mother node is returned", Writer.CreateXmlConfiguration(Node) == Node) && Passed;
   Passed = Evaluate("CreateXmlConfiguration()", "mother node", "Exactly one configuration node is added", Node->GetNNodes(), 1u) && Passed;
-  Passed = EvaluateTrue("CreateXmlConfiguration()", "mother node", "The node ShieldEnergyCalibrationFileName is added", Node->GetNode("ShieldEnergyCalibrationFileName") != nullptr) && Passed;
-  if (Node->GetNode("ShieldEnergyCalibrationFileName") != nullptr) {
-    Passed = Evaluate("CreateXmlConfiguration()", "mother node", "The node contains the file name", Node->GetNode("ShieldEnergyCalibrationFileName")->GetValue(), MString("/d/shield.csv")) && Passed;
+  Passed = EvaluateTrue("CreateXmlConfiguration()", "mother node", "The node ACSEnergyCalibrationFileName is added", Node->GetNode("ACSEnergyCalibrationFileName") != nullptr) && Passed;
+  if (Node->GetNode("ACSEnergyCalibrationFileName") != nullptr) {
+    Passed = Evaluate("CreateXmlConfiguration()", "mother node", "The node contains the file name", Node->GetNode("ACSEnergyCalibrationFileName")->GetValue(), MString("/d/acs.csv")) && Passed;
   }
 
-  MSubModuleShieldReadout Reader;
+  MSubModuleACSReadout Reader;
   Passed = EvaluateTrue("ReadXmlConfiguration()", "written node", "ReadXmlConfiguration returns true", Reader.ReadXmlConfiguration(Node)) && Passed;
-  Passed = Evaluate("ReadXmlConfiguration()", "written node", "The file name survives the round trip", Reader.GetShieldEnergyCalibrationFileName(), MString("/d/shield.csv")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "written node", "The file name survives the round trip", Reader.GetACSEnergyCalibrationFileName(), MString("/d/acs.csv")) && Passed;
   delete Node;
 
   // A node without the file name keeps the current value
   MXmlNode* Empty = new MXmlNode(nullptr, "DEE");
   Passed = EvaluateTrue("ReadXmlConfiguration()", "node without file name", "ReadXmlConfiguration returns true", Reader.ReadXmlConfiguration(Empty)) && Passed;
-  Passed = Evaluate("ReadXmlConfiguration()", "node without file name", "The file name is kept", Reader.GetShieldEnergyCalibrationFileName(), MString("/d/shield.csv")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "node without file name", "The file name is kept", Reader.GetACSEnergyCalibrationFileName(), MString("/d/acs.csv")) && Passed;
   delete Empty;
 
   return Passed;
@@ -197,37 +197,37 @@ bool UTNSubModuleShieldReadout::TestXmlConfiguration()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestInitialize()
+bool UTNSubModuleACSReadout::TestInitialize()
 {
   bool Passed = true;
 
-  MString HeaderOnlyFile = GetTemporaryFileName("shield.headeronly.csv");
+  MString HeaderOnlyFile = GetTemporaryFileName("acs.headeronly.csv");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The header-only fixture file can be created", WriteTextFile(HeaderOnlyFile, CalibrationHeader())) && Passed;
-  MString InvalidOnlyFile = GetTemporaryFileName("shield.invalidonly.csv");
+  MString InvalidOnlyFile = GetTemporaryFileName("acs.invalidonly.csv");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The fixture file with only invalid lines can be created", WriteTextFile(InvalidOnlyFile, CalibrationHeader() + "C,8,X0-3,7\n" + CalibrationLine("X03", "-0.0009765625", "8", "1600"))) && Passed;
-  MString ValidFile = GetTemporaryFileName("shield.valid.csv");
+  MString ValidFile = GetTemporaryFileName("acs.valid.csv");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The valid fixture file can be created", WriteTextFile(ValidFile, CalibrationHeader() + CalibrationLine("X0-3", "-0.0009765625", "8", "1600"))) && Passed;
 
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
 
-  MSubModuleShieldReadout NoFileName;
+  MSubModuleACSReadout NoFileName;
   bool NoFileNameResult = NoFileName.Initialize();
 
-  MSubModuleShieldReadout MissingFile;
-  MissingFile.SetShieldEnergyCalibrationFileName(GetTemporaryFileName("missing.shield.csv"));
+  MSubModuleACSReadout MissingFile;
+  MissingFile.SetACSEnergyCalibrationFileName(GetTemporaryFileName("missing.acs.csv"));
   bool MissingFileResult = MissingFile.Initialize();
 
-  MSubModuleShieldReadout HeaderOnly;
-  HeaderOnly.SetShieldEnergyCalibrationFileName(HeaderOnlyFile);
+  MSubModuleACSReadout HeaderOnly;
+  HeaderOnly.SetACSEnergyCalibrationFileName(HeaderOnlyFile);
   bool HeaderOnlyResult = HeaderOnly.Initialize();
 
-  MSubModuleShieldReadout InvalidOnly;
-  InvalidOnly.SetShieldEnergyCalibrationFileName(InvalidOnlyFile);
+  MSubModuleACSReadout InvalidOnly;
+  InvalidOnly.SetACSEnergyCalibrationFileName(InvalidOnlyFile);
   bool InvalidOnlyResult = InvalidOnly.Initialize();
 
-  MSubModuleShieldReadout Valid;
-  Valid.SetShieldEnergyCalibrationFileName(ValidFile);
+  MSubModuleACSReadout Valid;
+  Valid.SetACSEnergyCalibrationFileName(ValidFile);
   bool ValidResult = Valid.Initialize();
 
   g_Verbosity = OldVerbosity;
@@ -251,7 +251,7 @@ bool UTNSubModuleShieldReadout::TestInitialize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestADCConversion()
+bool UTNSubModuleACSReadout::TestADCConversion()
 {
   bool Passed = true;
 
@@ -262,7 +262,7 @@ bool UTNSubModuleShieldReadout::TestADCConversion()
   // Two more channels test the conversion of the ADC value to an integer:
   // Z0 crystal 1: A = 0, B = 0.5, C = 1000, which gives ADC values with a fraction
   // Z0 crystal 2: A = 0, B = -1, C = 100, which gives negative ADC values above 100 keV
-  MString FileName = GetTemporaryFileName("shield.calibration.csv");
+  MString FileName = GetTemporaryFileName("acs.calibration.csv");
   MString Content = CalibrationHeader();
   Content += CalibrationLine("X0-3", "-0.0009765625", "8", "1600");
   Content += CalibrationLine("Y1-2", "-0.0009765625", "14", "784");
@@ -270,8 +270,8 @@ bool UTNSubModuleShieldReadout::TestADCConversion()
   Content += CalibrationLine("Z0-2", "0", "-1", "100");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The calibration fixture file can be created", WriteTextFile(FileName, Content)) && Passed;
 
-  MSubModuleShieldReadout M;
-  M.SetShieldEnergyCalibrationFileName(FileName);
+  MSubModuleACSReadout M;
+  M.SetACSEnergyCalibrationFileName(FileName);
   bool Init = M.Initialize();
   Passed = EvaluateTrue("Initialize()", "four channels", "Initialize returns true", Init) && Passed;
   if (Init == false) return Passed;
@@ -362,14 +362,14 @@ bool UTNSubModuleShieldReadout::TestADCConversion()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestParsing()
+bool UTNSubModuleACSReadout::TestParsing()
 {
   bool Passed = true;
 
   // Valid lines between invalid ones are still parsed, the invalid lines are skipped:
   // a line with too few columns, a channel without detector-crystal separator, a channel with three parts.
   // A duplicate channel replaces the previous entry: X0 crystal 3 is first given with C = 1600, then with C = 1000
-  MString FileName = GetTemporaryFileName("shield.mixed.csv");
+  MString FileName = GetTemporaryFileName("acs.mixed.csv");
   MString Content = CalibrationHeader();
   Content += CalibrationLine("X0-3", "-0.0009765625", "8", "1600");
   Content += "C,8,X0-1,7,1,1,X0\n";
@@ -379,8 +379,8 @@ bool UTNSubModuleShieldReadout::TestParsing()
   Content += CalibrationLine("X0-3", "-0.0009765625", "8", "1000");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The fixture file with invalid and duplicate lines can be created", WriteTextFile(FileName, Content)) && Passed;
 
-  MSubModuleShieldReadout M;
-  M.SetShieldEnergyCalibrationFileName(FileName);
+  MSubModuleACSReadout M;
+  M.SetACSEnergyCalibrationFileName(FileName);
 
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
@@ -408,32 +408,32 @@ bool UTNSubModuleShieldReadout::TestParsing()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestReinitialize()
+bool UTNSubModuleACSReadout::TestReinitialize()
 {
   bool Passed = true;
 
-  MString FirstFile = GetTemporaryFileName("shield.first.csv");
+  MString FirstFile = GetTemporaryFileName("acs.first.csv");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The first fixture file can be created", WriteTextFile(FirstFile, CalibrationHeader() + CalibrationLine("X0-3", "-0.0009765625", "8", "1600"))) && Passed;
-  MString SecondFile = GetTemporaryFileName("shield.second.csv");
+  MString SecondFile = GetTemporaryFileName("acs.second.csv");
   Passed = EvaluateTrue("Initialize()", "write fixture", "The second fixture file can be created", WriteTextFile(SecondFile, CalibrationHeader() + CalibrationLine("Y1-2", "-0.0009765625", "14", "784"))) && Passed;
 
-  MSubModuleShieldReadout M;
+  MSubModuleACSReadout M;
 
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
 
-  M.SetShieldEnergyCalibrationFileName(FirstFile);
+  M.SetACSEnergyCalibrationFileName(FirstFile);
   bool FirstInit = M.Initialize();
   unsigned int FirstADC = ConvertEnergy(M, "X0", 3, 256.0);
 
   // The second calibration replaces the first one completely
-  M.SetShieldEnergyCalibrationFileName(SecondFile);
+  M.SetACSEnergyCalibrationFileName(SecondFile);
   bool SecondInit = M.Initialize();
   unsigned int OldChannelADC = ConvertEnergy(M, "X0", 3, 256.0);
   unsigned int NewChannelADC = ConvertEnergy(M, "Y1", 2, 256.0);
 
   // A failed Initialize() leaves no calibration from before
-  M.SetShieldEnergyCalibrationFileName(GetTemporaryFileName("missing.shield.csv"));
+  M.SetACSEnergyCalibrationFileName(GetTemporaryFileName("missing.acs.csv"));
   bool FailedInit = M.Initialize();
   unsigned int AfterFailureADC = ConvertEnergy(M, "Y1", 2, 256.0);
 
@@ -456,7 +456,7 @@ bool UTNSubModuleShieldReadout::TestReinitialize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldReadout::TestNRLCalibrationFile()
+bool UTNSubModuleACSReadout::TestNRLCalibrationFile()
 {
   bool Passed = true;
 
@@ -468,15 +468,15 @@ bool UTNSubModuleShieldReadout::TestNRLCalibrationFile()
 
   // The committed NRL calibration file: two header lines, 16 columns, and Windows line endings.
   // The checks don't use the fit values, thus they stay valid when the calibration is updated
-  MSubModuleShieldReadout M;
-  M.SetShieldEnergyCalibrationFileName(MString(NuclearizerEnv) + "/resource/dee/ShieldEnergyCalibration_NRL.csv");
+  MSubModuleACSReadout M;
+  M.SetACSEnergyCalibrationFileName(MString(NuclearizerEnv) + "/resource/dee/ACSEnergyCalibration_NRL.csv");
 
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   bool Init = M.Initialize();
   g_Verbosity = OldVerbosity;
 
-  Passed = EvaluateTrue("Initialize()", "ShieldEnergyCalibration_NRL.csv", "Initialize returns true with the committed NRL calibration file", Init) && Passed;
+  Passed = EvaluateTrue("Initialize()", "ACSEnergyCalibration_NRL.csv", "Initialize returns true with the committed NRL calibration file", Init) && Passed;
   if (Init == false) return Passed;
 
   // All 24 read-out channels of the ACS: X0, X1, Y0, Y1 with crystals 0-2, Z0, Z1 with crystals 0-4, D0 and D1 with crystal 0
@@ -496,7 +496,7 @@ bool UTNSubModuleShieldReadout::TestNRLCalibrationFile()
   }
   g_Verbosity = OldVerbosity;
 
-  Passed = Evaluate("Initialize()", "ShieldEnergyCalibration_NRL.csv", "The ACS has 24 read-out channels", (unsigned int) Channels.size(), 24u) && Passed;
+  Passed = Evaluate("Initialize()", "ACSEnergyCalibration_NRL.csv", "The ACS has 24 read-out channels", (unsigned int) Channels.size(), 24u) && Passed;
   for (unsigned int i = 0; i < Channels.size(); ++i) {
     Passed = EvaluateTrue("AnalyzeEvent()", MString("channel ") + Channels[i] + " at 662 keV", "The channel has a calibration: the ADC value is above 0", ADCValues[i] > 0) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", MString("channel ") + Channels[i] + " at 662 keV", "The ADC value is below the end of the range 16383", ADCValues[i] < 16383) && Passed;
@@ -513,10 +513,10 @@ bool UTNSubModuleShieldReadout::TestNRLCalibrationFile()
 
 int main()
 {
-  UTNSubModuleShieldReadout Test;
+  UTNSubModuleACSReadout Test;
   return Test.Run() == true ? 0 : 1;
 }
 
 
-// UTNSubModuleShieldReadout.cxx: the end...
+// UTNSubModuleACSReadout.cxx: the end...
 ////////////////////////////////////////////////////////////////////////////////

@@ -1,5 +1,5 @@
 /*
- * UTNSubModuleShieldEnergyCorrection.cxx
+ * UTNSubModuleACSEnergyCorrection.cxx
  *
  * Copyright (C) by Andreas Zoglauer.
  * All rights reserved.
@@ -24,19 +24,19 @@ using namespace std;
 #include "MXmlNode.h"
 
 // Nuclearizer:
-#include "MSubModuleShieldEnergyCorrection.h"
+#include "MSubModuleACSEnergyCorrection.h"
 #include "MReadOutAssembly.h"
 #include "MDEECrystalHit.h"
 
 
-//! Unit test class for MSubModuleShieldEnergyCorrection
-class UTNSubModuleShieldEnergyCorrection : public MUnitTest
+//! Unit test class for MSubModuleACSEnergyCorrection
+class UTNSubModuleACSEnergyCorrection : public MUnitTest
 {
  public:
   //! Default constructor
-  UTNSubModuleShieldEnergyCorrection() : MUnitTest("UTNSubModuleShieldEnergyCorrection") {}
+  UTNSubModuleACSEnergyCorrection() : MUnitTest("UTNSubModuleACSEnergyCorrection") {}
   //! Default destructor
-  virtual ~UTNSubModuleShieldEnergyCorrection() {}
+  virtual ~UTNSubModuleACSEnergyCorrection() {}
 
   //! Run all tests
   virtual bool Run();
@@ -60,7 +60,7 @@ class UTNSubModuleShieldEnergyCorrection : public MUnitTest
   //! Write the correction file and return its name, or an empty string on failure
   MString WriteCorrectionFile();
   //! Initialize a module with the standard file
-  bool InitializeStandard(MSubModuleShieldEnergyCorrection& M);
+  bool InitializeStandard(MSubModuleACSEnergyCorrection& M);
   //! Create a crystal hit the same way MSubModuleDEEIntake does
   MDEECrystalHit CreateHit(const MString& DetectorID, unsigned int CrystalID, MVector Voxel, double Energy);
   //! Seed gRandom as MAssembly does, so the DEE random draws are reproducible
@@ -76,7 +76,7 @@ class UTNSubModuleShieldEnergyCorrection : public MUnitTest
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::Run()
+bool UTNSubModuleACSEnergyCorrection::Run()
 {
   bool Passed = true;
 
@@ -97,19 +97,19 @@ bool UTNSubModuleShieldEnergyCorrection::Run()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNSubModuleShieldEnergyCorrection::WriteCorrectionFile()
+MString UTNSubModuleACSEnergyCorrection::WriteCorrectionFile()
 {
   // Columns: detector, crystal, voxel x, y, z, (2 unused), m, q, a, b, c
   // X0 crystal 3 voxel (1, 1, 1): centroid = 1.1 * E + 2, FWHM = sqrt(1^2) = 1 keV
   // X0 crystal 3 voxel (0, 1, 1): centroid = E + 3, FWHM = sqrt(1^2) = 1 keV
   // X0 crystal 5 voxel (0, 0, 0): centroid = E, FWHM = sqrt(4 + 0.01 E) keV
   MString C;
-  C += "# Shield energy correction\n";
+  C += "# ACS energy correction\n";
   C += "X0 3 1 1 1 0 0 1.1 2.0 1.0 0.0 0.0\n";
   C += "X0 3 0 1 1 0 0 1.0 3.0 1.0 0.0 0.0\n";
   C += "X0 5 0 0 0 0 0 1.0 0.0 2.0 0.1 0.0\n";
   C += "this line has too few tokens\n";
-  MString FileName = GetTemporaryFileName("shieldcorrection.txt");
+  MString FileName = GetTemporaryFileName("acscorrection.txt");
   if (WriteTextFile(FileName, C) == false) return "";
   return FileName;
 }
@@ -118,9 +118,9 @@ MString UTNSubModuleShieldEnergyCorrection::WriteCorrectionFile()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::InitializeStandard(MSubModuleShieldEnergyCorrection& M)
+bool UTNSubModuleACSEnergyCorrection::InitializeStandard(MSubModuleACSEnergyCorrection& M)
 {
-  M.SetShieldEnergyCorrectionFileName(WriteCorrectionFile());
+  M.SetACSEnergyCorrectionFileName(WriteCorrectionFile());
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   bool Result = M.Initialize();
@@ -132,7 +132,7 @@ bool UTNSubModuleShieldEnergyCorrection::InitializeStandard(MSubModuleShieldEner
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MDEECrystalHit UTNSubModuleShieldEnergyCorrection::CreateHit(const MString& DetectorID, unsigned int CrystalID, MVector Voxel, double Energy)
+MDEECrystalHit UTNSubModuleACSEnergyCorrection::CreateHit(const MString& DetectorID, unsigned int CrystalID, MVector Voxel, double Energy)
 {
   MDEECrystalHit H;
   H.m_DetectorID = DetectorID;
@@ -150,7 +150,7 @@ MDEECrystalHit UTNSubModuleShieldEnergyCorrection::CreateHit(const MString& Dete
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void UTNSubModuleShieldEnergyCorrection::SeedRandom()
+void UTNSubModuleACSEnergyCorrection::SeedRandom()
 {
   gRandom->SetSeed(c_Seed);
 }
@@ -159,12 +159,12 @@ void UTNSubModuleShieldEnergyCorrection::SeedRandom()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-vector<double> UTNSubModuleShieldEnergyCorrection::RunSeededSequence(unsigned int N)
+vector<double> UTNSubModuleACSEnergyCorrection::RunSeededSequence(unsigned int N)
 {
   vector<double> Energies;
 
   SeedRandom();
-  MSubModuleShieldEnergyCorrection M;
+  MSubModuleACSEnergyCorrection M;
   if (InitializeStandard(M) == false) return Energies;
 
   for (unsigned int i = 0; i < N; ++i) {
@@ -184,20 +184,20 @@ vector<double> UTNSubModuleShieldEnergyCorrection::RunSeededSequence(unsigned in
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestConfiguration()
+bool UTNSubModuleACSEnergyCorrection::TestConfiguration()
 {
   bool Passed = true;
 
-  MSubModuleShieldEnergyCorrection M;
-  Passed = Evaluate("GetShieldEnergyCorrectionFileName()", "default", "The default file name is empty", M.GetShieldEnergyCorrectionFileName(), MString("")) && Passed;
-  M.SetShieldEnergyCorrectionFileName("/data/s.txt");
-  Passed = Evaluate("SetShieldEnergyCorrectionFileName/GetShieldEnergyCorrectionFileName", "/data/s.txt", "Returns the set name", M.GetShieldEnergyCorrectionFileName(), MString("/data/s.txt")) && Passed;
+  MSubModuleACSEnergyCorrection M;
+  Passed = Evaluate("GetACSEnergyCorrectionFileName()", "default", "The default file name is empty", M.GetACSEnergyCorrectionFileName(), MString("")) && Passed;
+  M.SetACSEnergyCorrectionFileName("/data/s.txt");
+  Passed = Evaluate("SetACSEnergyCorrectionFileName/GetACSEnergyCorrectionFileName", "/data/s.txt", "Returns the set name", M.GetACSEnergyCorrectionFileName(), MString("/data/s.txt")) && Passed;
 
   MXmlNode* Node = new MXmlNode(nullptr, "DEE");
   M.CreateXmlConfiguration(Node);
-  MSubModuleShieldEnergyCorrection Reader;
+  MSubModuleACSEnergyCorrection Reader;
   Passed = EvaluateTrue("ReadXmlConfiguration()", "file name", "ReadXmlConfiguration returns true", Reader.ReadXmlConfiguration(Node)) && Passed;
-  Passed = Evaluate("ReadXmlConfiguration()", "ShieldEnergyCorrectionFileName", "The file name survives", Reader.GetShieldEnergyCorrectionFileName(), MString("/data/s.txt")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "ACSEnergyCorrectionFileName", "The file name survives", Reader.GetACSEnergyCorrectionFileName(), MString("/data/s.txt")) && Passed;
   delete Node;
 
   return Passed;
@@ -207,7 +207,7 @@ bool UTNSubModuleShieldEnergyCorrection::TestConfiguration()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestInitialize()
+bool UTNSubModuleACSEnergyCorrection::TestInitialize()
 {
   bool Passed = true;
 
@@ -216,13 +216,13 @@ bool UTNSubModuleShieldEnergyCorrection::TestInitialize()
 
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
-  MSubModuleShieldEnergyCorrection NoName;
+  MSubModuleACSEnergyCorrection NoName;
   bool NoNameResult = NoName.Initialize();
-  MSubModuleShieldEnergyCorrection Missing;
-  Missing.SetShieldEnergyCorrectionFileName(GetTemporaryFileName("missing.txt"));
+  MSubModuleACSEnergyCorrection Missing;
+  Missing.SetACSEnergyCorrectionFileName(GetTemporaryFileName("missing.txt"));
   bool MissingResult = Missing.Initialize();
-  MSubModuleShieldEnergyCorrection BadFile;
-  BadFile.SetShieldEnergyCorrectionFileName(Bad);
+  MSubModuleACSEnergyCorrection BadFile;
+  BadFile.SetACSEnergyCorrectionFileName(Bad);
   bool BadResult = BadFile.Initialize();
   g_Verbosity = OldVerbosity;
 
@@ -230,7 +230,7 @@ bool UTNSubModuleShieldEnergyCorrection::TestInitialize()
   Passed = EvaluateFalse("Initialize()", "missing file", "Initialize returns false", MissingResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "no valid line", "Initialize returns false", BadResult) && Passed;
 
-  MSubModuleShieldEnergyCorrection Good;
+  MSubModuleACSEnergyCorrection Good;
   Passed = EvaluateTrue("Initialize()", "valid file with one invalid line", "Initialize succeeds", InitializeStandard(Good)) && Passed;
   Good.Finalize();
   Passed = EvaluateTrue("Initialize()", "after Finalize", "A second Initialize succeeds", InitializeStandard(Good)) && Passed;
@@ -243,13 +243,13 @@ bool UTNSubModuleShieldEnergyCorrection::TestInitialize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestCalibratedVoxel()
+bool UTNSubModuleACSEnergyCorrection::TestCalibratedVoxel()
 {
   bool Passed = true;
 
   // The module draws its random numbers from gRandom, which is not reseeded here:
   // all statistical tolerances are at least 6 sigma of the correct result
-  MSubModuleShieldEnergyCorrection M;
+  MSubModuleACSEnergyCorrection M;
   if (InitializeStandard(M) == false) {
     return EvaluateTrue("Initialize()", "standard file", "Initialize succeeds", false);
   }
@@ -288,11 +288,11 @@ bool UTNSubModuleShieldEnergyCorrection::TestCalibratedVoxel()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestUncalibratedVoxel()
+bool UTNSubModuleACSEnergyCorrection::TestUncalibratedVoxel()
 {
   bool Passed = true;
 
-  MSubModuleShieldEnergyCorrection M;
+  MSubModuleACSEnergyCorrection M;
   if (InitializeStandard(M) == false) {
     return EvaluateTrue("Initialize()", "standard file", "Initialize succeeds", false);
   }
@@ -350,16 +350,16 @@ bool UTNSubModuleShieldEnergyCorrection::TestUncalibratedVoxel()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestMerging()
+bool UTNSubModuleACSEnergyCorrection::TestMerging()
 {
   bool Passed = true;
 
-  MSubModuleShieldEnergyCorrection M;
+  MSubModuleACSEnergyCorrection M;
   if (InitializeStandard(M) == false) {
     return EvaluateTrue("Initialize()", "standard file", "Initialize succeeds", false);
   }
 
-  // The shield is read out per crystal: every hit which leaves the module is crystal-only, also a single hit
+  // The ACS is read out per crystal: every hit which leaves the module is crystal-only, also a single hit
   MReadOutAssembly Single;
   Single.AddDEECrystalHit(CreateHit("X0", 3, MVector(1, 1, 1), 100.0));
   M.AnalyzeEvent(&Single);
@@ -371,7 +371,7 @@ bool UTNSubModuleShieldEnergyCorrection::TestMerging()
     Passed = Evaluate("AnalyzeEvent()", "one hit", "The read-out element keeps the crystal ID 3", H.m_ROE.GetCrystalID(), 3u) && Passed;
   }
 
-  // Hits in different crystals of the same shield detector must not be merged
+  // Hits in different crystals of the same ACS detector must not be merged
   MReadOutAssembly Different;
   Different.AddDEECrystalHit(CreateHit("X0", 3, MVector(1, 1, 1), 100.0));
   Different.AddDEECrystalHit(CreateHit("X0", 5, MVector(0, 0, 0), 300.0));
@@ -387,7 +387,7 @@ bool UTNSubModuleShieldEnergyCorrection::TestMerging()
     Passed = EvaluateTrue("AnalyzeEvent()", "hits in crystals 3 and 5 of X0", "The read-out element of the second hit is crystal-only", Second.m_ROE.IsCrystalOnly()) && Passed;
   }
 
-  // Hits in different voxels of the same crystal are merged: the shield is read out per crystal,
+  // Hits in different voxels of the same crystal are merged: the ACS is read out per crystal,
   // thus the corrected energies of all voxels of the crystal are summed.
   // Cosima already sums the deposits in the same voxel into one hit, thus the hits of one crystal are always in different voxels
   MReadOutAssembly Voxels;
@@ -450,11 +450,11 @@ bool UTNSubModuleShieldEnergyCorrection::TestMerging()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestInvalidInput()
+bool UTNSubModuleACSEnergyCorrection::TestInvalidInput()
 {
   bool Passed = true;
 
-  MSubModuleShieldEnergyCorrection M;
+  MSubModuleACSEnergyCorrection M;
   if (InitializeStandard(M) == false) {
     return EvaluateTrue("Initialize()", "standard file", "Initialize succeeds", false);
   }
@@ -494,7 +494,7 @@ bool UTNSubModuleShieldEnergyCorrection::TestInvalidInput()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleShieldEnergyCorrection::TestReproducibility()
+bool UTNSubModuleACSEnergyCorrection::TestReproducibility()
 {
   bool Passed = true;
 
@@ -514,10 +514,10 @@ bool UTNSubModuleShieldEnergyCorrection::TestReproducibility()
 
 int main()
 {
-  UTNSubModuleShieldEnergyCorrection Test;
+  UTNSubModuleACSEnergyCorrection Test;
   return Test.Run() == true ? 0 : 1;
 }
 
 
-// UTNSubModuleShieldEnergyCorrection.cxx: the end...
+// UTNSubModuleACSEnergyCorrection.cxx: the end...
 ////////////////////////////////////////////////////////////////////////////////

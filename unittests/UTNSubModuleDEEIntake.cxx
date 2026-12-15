@@ -52,8 +52,8 @@ class UTNSubModuleDEEIntake : public MUnitTest
   bool TestLifecycle();
   //! Test the intake of a germanium detector hit
   bool TestGermaniumHit();
-  //! Test the intake of a germanium and a shield hit
-  bool TestShieldHit();
+  //! Test the intake of a germanium and an ACS hit
+  bool TestACSHit();
   //! Test an event without hits
   bool TestEmptyEvent();
   //! Test an event without simulated event
@@ -84,7 +84,7 @@ bool UTNSubModuleDEEIntake::Run()
 
   Passed = TestLifecycle() && Passed;
   Passed = TestGermaniumHit() && Passed;
-  Passed = TestShieldHit() && Passed;
+  Passed = TestACSHit() && Passed;
   Passed = TestEmptyEvent() && Passed;
   Passed = TestNoSimulatedEvent() && Passed;
 
@@ -149,7 +149,7 @@ MString UTNSubModuleDEEIntake::WriteSimFile()
   S += "TB 0\n\n";
   // Event 1: one hit in GeD_2 at depth z = 0.5 cm (relative depth 0.8333)
   S += "SE\nID 1 1\nTI 12.5\nHTsim 3;0.1;0.2;0.5;500.0;0.0;1\n";
-  // Event 2: one hit in GeD_2 at z = -0.5 cm (relative depth 0.1667) and one in the shield voxel (1, 1, 1)
+  // Event 2: one hit in GeD_2 at z = -0.5 cm (relative depth 0.1667) and one in the ACS voxel (1, 1, 1)
   S += "SE\nID 2 2\nTI 13.5\nHTsim 3;-1.0;1.0;-0.5;600.0;0.0;2\nHTsim 8;0.5;0.5;10.5;300.0;0.0;2;3\n";
   // Event 3: no hits
   S += "SE\nID 3 7\nTI 14.0\n";
@@ -295,7 +295,7 @@ bool UTNSubModuleDEEIntake::TestGermaniumHit()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNSubModuleDEEIntake::TestShieldHit()
+bool UTNSubModuleDEEIntake::TestACSHit()
 {
   bool Passed = true;
 
@@ -309,27 +309,27 @@ bool UTNSubModuleDEEIntake::TestShieldHit()
   M.Initialize();
   MReadOutAssembly E;
   E.SetSimulatedEvent(SimEvents[1]);
-  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and shield hit", "AnalyzeEvent returns true", M.AnalyzeEvent(&E)) && Passed;
-  Passed = Evaluate("AnalyzeEvent()", "GeD and shield hit", "One LV DEE strip hit is created", E.GetNDEEStripHitsLV(), 1u) && Passed;
-  Passed = Evaluate("AnalyzeEvent()", "GeD and shield hit", "One DEE crystal hit is created", E.GetNDEECrystalHits(), 1u) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and ACS hit", "AnalyzeEvent returns true", M.AnalyzeEvent(&E)) && Passed;
+  Passed = Evaluate("AnalyzeEvent()", "GeD and ACS hit", "One LV DEE strip hit is created", E.GetNDEEStripHitsLV(), 1u) && Passed;
+  Passed = Evaluate("AnalyzeEvent()", "GeD and ACS hit", "One DEE crystal hit is created", E.GetNDEECrystalHits(), 1u) && Passed;
   if (E.GetNDEEStripHitsLV() == 1) {
     MDEEStripHit& LV = E.GetDEEStripHitLVListReference().front();
     Passed = EvaluateNear("AnalyzeEvent()", "LV hit at z = -0.5 cm", "The relative depth is 0.1667 (within [0, 1])", LV.m_SimulatedRelativeDepth, 0.25/1.5, 1e-6) && Passed;
   }
   if (E.GetNDEECrystalHits() == 1) {
     MDEECrystalHit& C = E.GetDEECrystalHitListReference().front();
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The detector ID is X0 (from ACS_X0_3)", C.m_DetectorID, MString("X0")) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The crystal ID is 3 (from ACS_X0_3)", C.m_CrystalID, 3u) && Passed;
-    Passed = EvaluateVectorNear("AnalyzeEvent()", "shield hit", "The voxel is (1, 1, 1)", C.m_VoxelInDetector, MVector(1, 1, 1), 1e-9) && Passed;
-    Passed = EvaluateNear("AnalyzeEvent()", "shield hit", "The simulated energy is 300 keV", C.m_SimulatedEnergy, 300.0, 1e-9) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The simulated hit index is 1", C.m_SimulatedHitIndex, 1u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "Both origins are copied", (unsigned int) C.m_SimulatedOrigins.size(), 2u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The read-out element has the detector ID", C.m_ROE.GetDetectorID(), MString("X0")) && Passed;
-    // The DEE crystal hit is voxel-level: the voxel-dependent shield energy correction needs the voxel IDs
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The read-out element has the crystal ID 3", C.m_ROE.GetCrystalID(), 3u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The read-out element has the voxel X ID 1", C.m_ROE.GetVoxelXID(), 1u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The read-out element has the voxel Y ID 1", C.m_ROE.GetVoxelYID(), 1u) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield hit", "The read-out element has the voxel Z ID 1", C.m_ROE.GetVoxelZID(), 1u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The detector ID is X0 (from ACS_X0_3)", C.m_DetectorID, MString("X0")) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The crystal ID is 3 (from ACS_X0_3)", C.m_CrystalID, 3u) && Passed;
+    Passed = EvaluateVectorNear("AnalyzeEvent()", "ACS hit", "The voxel is (1, 1, 1)", C.m_VoxelInDetector, MVector(1, 1, 1), 1e-9) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "ACS hit", "The simulated energy is 300 keV", C.m_SimulatedEnergy, 300.0, 1e-9) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The simulated hit index is 1", C.m_SimulatedHitIndex, 1u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "Both origins are copied", (unsigned int) C.m_SimulatedOrigins.size(), 2u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The read-out element has the detector ID", C.m_ROE.GetDetectorID(), MString("X0")) && Passed;
+    // The DEE crystal hit is voxel-level: the voxel-dependent ACS energy correction needs the voxel IDs
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The read-out element has the crystal ID 3", C.m_ROE.GetCrystalID(), 3u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The read-out element has the voxel X ID 1", C.m_ROE.GetVoxelXID(), 1u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The read-out element has the voxel Y ID 1", C.m_ROE.GetVoxelYID(), 1u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS hit", "The read-out element has the voxel Z ID 1", C.m_ROE.GetVoxelZID(), 1u) && Passed;
   }
 
   delete SimEvents[0];
