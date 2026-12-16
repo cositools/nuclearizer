@@ -682,7 +682,9 @@ bool MModuleDepthCalibration::LoadCoeffsFile(MString FileName)
     if (Line.BeginsWith("###") == true) {
       // Comments starting with three ### carry information for the depth calibration
       std::vector<MString> Tokens = Line.Tokenize(" ");
-      m_Coeffs_Energy = Tokens[5].ToDouble();
+      if (Tokens.size() >= 6) {
+        m_Coeffs_Energy = Tokens[5].ToDouble();
+      }
       if (g_Verbosity >= c_Info) {
         cout << m_XmlTag << ": The stretch and offset were calculated for " << m_Coeffs_Energy << " keV." << endl;
       }
