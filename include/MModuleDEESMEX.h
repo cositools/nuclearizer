@@ -142,6 +142,16 @@ class MModuleDEESMEX : public MModule
     return m_DepthReadout.GetStripMap();
   }
 
+  //! Set charge trapping correction file name
+  void SetTrappingCorrectionFileName(const MString& FileName)
+  {
+    m_ChargeTransport.SetTrappingCorrectionFileName(FileName);
+  }
+  //! Get charge trapping correction file name
+  MString GetTrappingCorrectionFileName() const
+  {
+    return m_ChargeTransport.GetTrappingCorrectionFileName();
+  }
 
   //! Set ACS energy correction file name
   void SetACSEnergyCorrectionFileName(const MString& FileName)
