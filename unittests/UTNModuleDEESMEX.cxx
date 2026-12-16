@@ -95,6 +95,8 @@ class UTNModuleDEESMEX : public MUnitTest
   MString m_CoeffsFileName;
   //! The TAC calibration file name
   MString m_TACCalFileName;
+  //! The trapping correction file name
+  MString m_TrappingCorrectionFileName;
   //! The strip map file name
   MString m_StripMapFileName;
   //! The ACS energy correction file name
@@ -261,6 +263,19 @@ bool UTNModuleDEESMEX::WriteFiles()
   m_ACSEnergyCalibrationFileName = GetTemporaryFileName("deesmex.acscalibration.csv");
   Written = WriteTextFile(m_ACSEnergyCalibrationFileName, Calibration) && Written;
 
+  // Trapping correction: No trapping
+  // A = 1.0, B = 0.0, C = 0.0, all CCE curves are 1.0
+  ostringstream Trapping;
+  Trapping<<"### 0\n";
+  Trapping<<"1.0,1.0,0.0,0.0\n";
+  Trapping<<"# z_depth_cm,e_CCE_HV,h_CCE_HV,e_CCE_LV,h_CCE_LV\n";
+  for (unsigned int i = 0; i <= 30; ++i) {
+    double Z = -0.75 + 0.05*i;
+    Trapping<<setprecision(10)<<Z<<",1.0,1.0,1.0,1.0\n";
+  }
+  m_TrappingCorrectionFileName = GetTemporaryFileName("deesmex.trapping.csv");
+  Written = WriteTextFile(m_TrappingCorrectionFileName, Trapping.str()) && Written;
+
   // Dead times
   m_DeadtimeFileName = GetTemporaryFileName("deesmex.deadtime.txt");
   Written = WriteTextFile(m_DeadtimeFileName, "# strip\n1e-6 2e-6 3e-6 4e-6 5e-6\n# shield\n1e-6 5e-6 1e-6 2e-6 0.5e-6\n") && Written;
@@ -289,6 +304,7 @@ void UTNModuleDEESMEX::ConfigureFiles(MModuleDEESMEX& M)
   M.SetDepthSplinesFileName(m_SplinesFileName);
   M.SetDepthCoefficientsFileName(m_CoeffsFileName);
   M.SetTACCalFileName(m_TACCalFileName);
+  M.SetTrappingCorrectionFileName(m_TrappingCorrectionFileName);
   M.SetStripMapFileName(m_StripMapFileName);
   M.SetACSEnergyCorrectionFileName(m_ACSEnergyCorrectionFileName);
   M.SetACSEnergyCalibrationFileName(m_ACSEnergyCalibrationFileName);
@@ -437,6 +453,7 @@ bool UTNModuleDEESMEX::TestGettersSetters()
   M.SetDepthSplinesFileName("s.csv");
   M.SetDepthCoefficientsFileName("c.csv");
   M.SetTACCalFileName("tac.csv");
+  M.SetTrappingCorrectionFileName("trapping.csv");
   M.SetStripMapFileName("m.map");
   M.SetACSEnergyCorrectionFileName("acs.txt");
   M.SetACSEnergyCalibrationFileName("cal.csv");
@@ -446,6 +463,7 @@ bool UTNModuleDEESMEX::TestGettersSetters()
   Passed = Evaluate("SetDepthSplinesFileName/GetDepthSplinesFileName", "s.csv", "Returns the set name", M.GetDepthSplinesFileName(), MString("s.csv")) && Passed;
   Passed = Evaluate("SetDepthCoefficientsFileName/GetDepthCoefficientsFileName", "c.csv", "Returns the set name", M.GetDepthCoefficientsFileName(), MString("c.csv")) && Passed;
   Passed = Evaluate("SetTACCalFileName/GetTACCalFileName", "tac.csv", "Returns the set name", M.GetTACCalFileName(), MString("tac.csv")) && Passed;
+  Passed = Evaluate("SetTrappingCorrectionFileName/GetTrappingCorrectionFileName", "trapping.csv", "Returns the set name", M.GetTrappingCorrectionFileName(), MString("trapping.csv")) && Passed;
   Passed = Evaluate("SetStripMapFileName/GetStripMapFileName", "m.map", "Returns the set name", M.GetStripMapFileName(), MString("m.map")) && Passed;
   Passed = EvaluateTrue("GetStripMap()", "before Initialize()", "No strip map is available", M.GetStripMap() == nullptr) && Passed;
   Passed = Evaluate("SetACSEnergyCorrectionFileName/GetACSEnergyCorrectionFileName", "acs.txt", "Returns the set name", M.GetACSEnergyCorrectionFileName(), MString("acs.txt")) && Passed;
@@ -477,6 +495,7 @@ bool UTNModuleDEESMEX::TestXmlRoundTrip()
   Writer.SetDepthSplinesFileName("/d/s.csv");
   Writer.SetDepthCoefficientsFileName("/d/c.csv");
   Writer.SetTACCalFileName("/d/tac.csv");
+  Writer.SetTrappingCorrectionFileName("/d/trapping.csv");
   Writer.SetStripMapFileName("/d/m.map");
   Writer.SetACSEnergyCorrectionFileName("/d/acs.txt");
   Writer.SetACSEnergyCalibrationFileName("/d/cal.csv");
@@ -494,6 +513,7 @@ bool UTNModuleDEESMEX::TestXmlRoundTrip()
   Passed = Evaluate("ReadXmlConfiguration()", "DepthSplinesFileName", "Survives", Reader.GetDepthSplinesFileName(), MString("/d/s.csv")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "DepthCoefficientsFileName", "Survives", Reader.GetDepthCoefficientsFileName(), MString("/d/c.csv")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "TACCalFileName", "Survives", Reader.GetTACCalFileName(), MString("/d/tac.csv")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "TrappingCorrectionFileName", "Survives", Reader.GetTrappingCorrectionFileName(), MString("/d/trapping.csv")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "StripMapFileName", "Survives", Reader.GetStripMapFileName(), MString("/d/m.map")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "ACSEnergyCorrectionFileName", "Survives", Reader.GetACSEnergyCorrectionFileName(), MString("/d/acs.txt")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "ACSEnergyCalibrationFileName", "Survives", Reader.GetACSEnergyCalibrationFileName(), MString("/d/cal.csv")) && Passed;

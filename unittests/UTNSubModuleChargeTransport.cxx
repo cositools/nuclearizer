@@ -71,6 +71,8 @@ class UTNSubModuleChargeTransport : public MUnitTest
   MString WriteSplines(unsigned int Columns = 4);
   //! Write the coefficients file and return its name
   MString WriteCoeffs();
+  //! Write the trapping correction file and return its name
+  MString WriteTrappingCorrection();
   //! Initialize a module with the standard files
   bool InitializeStandard(MSubModuleChargeTransport& M);
   //! Create a DEE strip hit at the given position in the detector
@@ -228,6 +230,27 @@ MString UTNSubModuleChargeTransport::WriteCoeffs()
 ////////////////////////////////////////////////////////////////////////////////
 
 
+MString UTNSubModuleChargeTransport::WriteTrappingCorrection()
+{
+  // A = 1.0, B = 0.0, C = 0.0, all CCE curves are 1.0
+  ostringstream S;
+  S<<"### 0\n";
+  S<<"1.0,1.0,0.0,0.0\n";
+  S<<"# z_depth_cm,e_CCE_HV,h_CCE_HV,e_CCE_LV,h_CCE_LV\n";
+  for (unsigned int i = 0; i <= 30; ++i) {
+    double Z = -0.75 + 0.05*i;
+    S<<setprecision(10)<<Z<<",1.0,1.0,1.0,1.0\n";
+  }
+  MString FileName = GetTemporaryFileName("ct.trapping.csv");
+  // An empty name makes Initialize() fail, which the callers check
+  if (WriteTextFile(FileName, S.str()) == false) return "";
+  return FileName;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
 bool UTNSubModuleChargeTransport::InitializeStandard(MSubModuleChargeTransport& M)
 {
   MDGeometryQuest* G = GetGeometry();
@@ -235,6 +258,7 @@ bool UTNSubModuleChargeTransport::InitializeStandard(MSubModuleChargeTransport& 
   M.SetGeometry(G);
   M.SetDepthSplinesFileName(WriteSplines());
   M.SetDepthCoefficientsFileName(WriteCoeffs());
+  M.SetTrappingCorrectionFileName(WriteTrappingCorrection());
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   bool Result = M.Initialize();
@@ -352,25 +376,36 @@ bool UTNSubModuleChargeTransport::TestInitializeErrors()
   MissingSplines.SetGeometry(G);
   MissingSplines.SetDepthSplinesFileName(GetTemporaryFileName("missing.csv"));
   MissingSplines.SetDepthCoefficientsFileName(WriteCoeffs());
+  MissingSplines.SetTrappingCorrectionFileName(WriteTrappingCorrection());
   bool MissingSplinesResult = MissingSplines.Initialize();
 
   MSubModuleChargeTransport TwoColumns;
   TwoColumns.SetGeometry(G);
   TwoColumns.SetDepthSplinesFileName(WriteSplines(2));
   TwoColumns.SetDepthCoefficientsFileName(WriteCoeffs());
+  TwoColumns.SetTrappingCorrectionFileName(WriteTrappingCorrection());
   bool TwoColumnsResult = TwoColumns.Initialize();
 
   MSubModuleChargeTransport MissingCoeffs;
   MissingCoeffs.SetGeometry(G);
   MissingCoeffs.SetDepthSplinesFileName(WriteSplines());
   MissingCoeffs.SetDepthCoefficientsFileName(GetTemporaryFileName("missing.coeffs.csv"));
+  MissingCoeffs.SetTrappingCorrectionFileName(WriteTrappingCorrection());
   bool MissingCoeffsResult = MissingCoeffs.Initialize();
+
+  MSubModuleChargeTransport MissingTrapping;
+  MissingTrapping.SetGeometry(G);
+  MissingTrapping.SetDepthSplinesFileName(WriteSplines());
+  MissingTrapping.SetDepthCoefficientsFileName(WriteCoeffs());
+  MissingTrapping.SetTrappingCorrectionFileName(GetTemporaryFileName("missing.trapping.csv"));
+  bool MissingTrappingResult = MissingTrapping.Initialize();
 
   g_Verbosity = OldVerbosity;
 
   Passed = EvaluateFalse("Initialize()", "missing splines file", "Initialize returns false", MissingSplinesResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "splines without drift time columns", "Initialize returns false", TwoColumnsResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "missing coefficients file", "Initialize returns false", MissingCoeffsResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing trapping correction file", "Initialize returns false", MissingTrappingResult) && Passed;
 
   MSubModuleChargeTransport Good;
   Passed = EvaluateTrue("Initialize()", "standard files", "Initialize succeeds", InitializeStandard(Good)) && Passed;
@@ -381,6 +416,7 @@ bool UTNSubModuleChargeTransport::TestInitializeErrors()
     MSubModuleChargeTransport M;
     M.SetDepthSplinesFileName(WriteSplines());
     M.SetDepthCoefficientsFileName(WriteCoeffs());
+    M.SetTrappingCorrectionFileName(WriteTrappingCorrection());
     return M.Initialize() == false;
   });
   Passed = EvaluateTrue("Initialize()", "no geometry", "Initialize returns false without a geometry and without crashing", NoGeometry) && Passed;
