@@ -424,7 +424,7 @@ bool UTNModuleTrappingCorrection::TestSectionWithoutDepthCurve()
     M.AnalyzeEvent(&E);
     return true;
   });
-  Passed = ExpectedToFail(EvaluateTrue("Initialize()/AnalyzeEvent()", "detector 3 without depth curve", "A detector section without depth curve is rejected or ignored, without crashing", Handled)) && Passed;
+  Passed = EvaluateTrue("Initialize()/AnalyzeEvent()", "detector 3 without depth curve", "A detector section without depth curve is rejected or ignored, without crashing", Handled) && Passed;
 
   return Passed;
 }
@@ -500,7 +500,7 @@ bool UTNModuleTrappingCorrection::TestAnalyzeEvent()
     if (E.GetNHits() == 1) {
       double Low = min(400.0/HVScale, 500.0/LVScale);
       double High = max(400.0/HVScale, 500.0/LVScale);
-      Passed = ExpectedToFail(EvaluateNear("AnalyzeEvent()", "depth 0.5, hit of 450 keV", "The hit energy lies between the corrected HV (474.9 keV) and LV (554.4 keV) strip energies", E.GetHit(0)->GetEnergy(), 0.5*(Low + High), 0.5*(High - Low) + 1e-9)) && Passed;
+      Passed = EvaluateNear("AnalyzeEvent()", "depth 0.5, hit of 450 keV", "The hit energy lies between the corrected HV (474.9 keV) and LV (554.4 keV) strip energies", E.GetHit(0)->GetEnergy(), 0.5*(Low + High), 0.5*(High - Low) + 1e-9) && Passed;
     }
   }
 
@@ -570,8 +570,8 @@ bool UTNModuleTrappingCorrection::TestAnalyzeEvent()
     } else {
       Passed = Evaluate("AnalyzeEvent()", "guard ring veto", "The two strip hits are kept", E.GetNStripHits(), 2u) && Passed;
     }
-    Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "guard ring veto", "AnalyzeEvent returns true for vetoed events", Result)) && Passed;
-    Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "guard ring veto", "The c_TrappingCorrection analysis progress is set for vetoed events", E.HasAnalysisProgress(MAssembly::c_TrappingCorrection))) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "guard ring veto", "AnalyzeEvent returns true for vetoed events", Result) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "guard ring veto", "The c_TrappingCorrection analysis progress is set for vetoed events", E.HasAnalysisProgress(MAssembly::c_TrappingCorrection)) && Passed;
   }
 
   // A strip hit shared by two hits must only be corrected once
@@ -591,7 +591,7 @@ bool UTNModuleTrappingCorrection::TestAnalyzeEvent()
     E.AddHit(H2);
     M.AnalyzeEvent(&E);
     if (E.GetNStripHits() == 3) {
-      Passed = ExpectedToFail(EvaluateNear("AnalyzeEvent()", "LV strip shared by two hits", "A strip hit shared by two hits is corrected only once", E.GetStripHit(0)->GetEnergy(), 500.0/LVScale, 1e-9)) && Passed;
+      Passed = EvaluateNear("AnalyzeEvent()", "LV strip shared by two hits", "A strip hit shared by two hits is corrected only once", E.GetStripHit(0)->GetEnergy(), 500.0/LVScale, 1e-9) && Passed;
     } else {
       Passed = Evaluate("AnalyzeEvent()", "LV strip shared by two hits", "The three strip hits are kept", E.GetNStripHits(), 3u) && Passed;
     }
@@ -607,8 +607,8 @@ bool UTNModuleTrappingCorrection::TestAnalyzeEvent()
     FillEvent(E, 0, 0.5, 500.0, 400.0);
     D.AnalyzeEvent(&E);
     if (E.GetNStripHits() == 2) {
-      Passed = ExpectedToFail(EvaluateNear("AnalyzeEvent()", "descending depth grid", "A descending depth grid gives the same LV correction", E.GetStripHit(0)->GetEnergy(), 500.0/LVScale, 1e-9)) && Passed;
-      Passed = ExpectedToFail(EvaluateNear("AnalyzeEvent()", "descending depth grid", "A descending depth grid gives the same HV correction", E.GetStripHit(1)->GetEnergy(), 400.0/HVScale, 1e-9)) && Passed;
+      Passed = EvaluateNear("AnalyzeEvent()", "descending depth grid", "A descending depth grid gives the same LV correction", E.GetStripHit(0)->GetEnergy(), 500.0/LVScale, 1e-9) && Passed;
+      Passed = EvaluateNear("AnalyzeEvent()", "descending depth grid", "A descending depth grid gives the same HV correction", E.GetStripHit(1)->GetEnergy(), 400.0/HVScale, 1e-9) && Passed;
     } else {
       Passed = Evaluate("AnalyzeEvent()", "descending depth grid", "The two strip hits are kept", E.GetNStripHits(), 2u) && Passed;
     }
