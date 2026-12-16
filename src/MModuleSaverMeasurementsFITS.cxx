@@ -205,41 +205,53 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     bool isL1b = (m_OutputDataLevel == 1);
     string hitFormat    = isL1b ? "PE(50)" : "10E";
 
-    struct ColSpec { string name, format, unit, comment; bool isL1bOnly; };
+    // level: "both" = L1b and L2, "L1b" = L1b only, "L2" = L2 only
+    struct ColSpec { string name, format, unit, comment, level; };
 
     // EVENTCLASS in L2 is now a header keyword, not a column
-    const std::vector<ColSpec> colsGedL1b = {
-      {"TIME",          "1D",         "s",   "Mission Time in sec since 01 Jan 2025 00:00:00",                                      false},
-      {"EVENTID",       "1J",         "",    "Event ID, unique number that starts at 1 each day",                                   false},
-      {"EVENTTYPE",     "1B",         "",    "Type of event",                                                                       true },
-      {"EVENTCLASS",    "1B",         "",    "0=Compton, 1=photoabsor, 2=charge particle, 4=pair, 5=unknown",                       true },
-      {"NUMHIT",        "1B",         "",    "Number of Hits",                                                                      false},
-      {"STATTEST",      "8E",         "",    "Statistical Test",                                                                    true },
-      {"VETO",          "1B",         "",    "Veto flag: 0=none, 1=hard ACD veto, 2=soft ACD veto, 3=guard ring veto",              true },
-      {"SEQHIT",        "PB(50)",     "",    "Sequence of the Hits",                                                                true },
-      {"X",             hitFormat,    "cm",  "X Location of the HITS",                                                              false},
-      {"Y",             hitFormat,    "cm",  "Y Location of the HITS",                                                              false},
-      {"Z",             hitFormat,    "cm",  "Z Location of the HITS",                                                              false},
-      {"X_ERR",         hitFormat,    "cm",  "Error of X Location of the HITS",                                                     false},
-      {"Y_ERR",         hitFormat,    "cm",  "Error on Y Location of the HITS",                                                     false},
-      {"Z_ERR",         hitFormat,    "cm",  "Error on Z Location of the HITS",                                                     false},
-      {"ENERGY",        hitFormat,    "keV", "ENERGY of the HITS",                                                                  false},
-      {"ENERGY_ERR",    hitFormat,    "keV", "Error on ENERGY of the HITS",                                                         false},
-      {"RECOILDIR",     "3E",         "",    "Recoil electron direction",                                                           false},
-      {"RECOILDIR_ERR", "3E",         "",    "Recoil electron direction error",                                                     false},
-      {"QUALITY_FLAG",  "64A",        "",    "String to specify quality of event calibration and reconstruction",                   true },
+    const std::vector<ColSpec> columns = {
+      {"TIME",            "1D",       "s",   "Mission Time in sec since 01 Jan 2025 00:00:00",                         "both"},
+      {"EVENTID",         "1J",       "",    "Event ID, unique number that starts at 1 each day",                      "both"},
+      {"EVENTTYPE",       "1B",       "",    "Type of event",                                                          "L1b"},
+      {"EVENTCLASS",      "1B",       "",    "0=Compton, 1=photoabsor, 2=charge particle, 4=pair, 5=unknown",          "L1b"},
+      {"NUMHIT",          "1B",       "",    "Number of Hits",                                                         "both"},
+      {"STATTEST",        "8E",       "",    "Statistical Test",                                                       "L1b"},
+      {"VETO",            "1B",       "",    "Veto flag: 0=none, 1=hard ACD veto, 2=soft ACD veto, 3=guard ring veto", "L1b"},
+      {"SEQHIT",          "PB(50)",   "",    "Sequence of the Hits",                                                   "L1b"},
+      {"X",               hitFormat,  "cm",  "X Location of the HITS",                                                 "both"},
+      {"Y",               hitFormat,  "cm",  "Y Location of the HITS",                                                 "both"},
+      {"Z",               hitFormat,  "cm",  "Z Location of the HITS",                                                 "both"},
+      {"X_ERR",           hitFormat,  "cm",  "Error of X Location of the HITS",                                        "both"},
+      {"Y_ERR",           hitFormat,  "cm",  "Error on Y Location of the HITS",                                        "both"},
+      {"Z_ERR",           hitFormat,  "cm",  "Error on Z Location of the HITS",                                        "both"},
+      {"ENERGY",          hitFormat,  "keV", "ENERGY of the HITS",                                                     "both"},
+      {"ENERGY_ERR",      hitFormat,  "keV", "Error on ENERGY of the HITS",                                            "both"},
+      {"RECOILDIR",       "3E",       "",    "Recoil electron direction",                                              "both"},
+      {"RECOILDIR_ERR",   "3E",       "",    "Recoil electron direction error",                                        "both"},
+      {"QUALITY_FLAG",    "64A",      "",    "String to specify quality of event calibration and reconstruction",      "L1b"},
+      // L2-only columns
+      {"TOTAL_ENERGY",    "1E",       "keV", "Event energy",                                                           "L2"},
+      {"PHI",             "1E",       "rad", "Compton scatter angle",                                                  "L2"},
+      {"PSI_GAL",         "1E",       "rad", "Psi in Galactic coords in Spherical Coordinates",                        "L2"},
+      {"CHI_GAL",         "1E",       "rad", "Chi in Galactic coords in Spherical Coordinates",                        "L2"},
+      {"PSICHI_GAL_CART", "3E",       "",    "Psi-Chi in Galactic coords in Cartesian Coordinates - unit vectors",     "L2"},
+      {"PSI_SC",          "1E",       "rad", "Psi in Spacecraft coords in Spherical Coordinates",                      "L2"},
+      {"CHI_SC",          "1E",       "rad", "Chi in Spacecraft coords in Spherical Coordinates",                      "L2"},
+      {"PSICHI_SC_CART",  "3E",       "",    "Psi-Chi in Spacecraft coords in Cartesian Coordinates - unit vectors",   "L2"},
+      {"FIRST_DISTANCE",  "1E",       "cm",  "Distance between first two hits",                                        "L2"},
     };
 
     std::vector<string> colNames, colFormats, colUnits;
     std::vector<string> colComments;
-    colNames.reserve(colsGedL1b.size());
-    colFormats.reserve(colsGedL1b.size());
-    colUnits.reserve(colsGedL1b.size());
-    colComments.reserve(colsGedL1b.size());
+    colNames.reserve(columns.size());
+    colFormats.reserve(columns.size());
+    colUnits.reserve(columns.size());
+    colComments.reserve(columns.size());
 
-    for (const auto& col : colsGedL1b) {
-      // if we in L2, and col is L1b only, skip it
-      if (col.isL1bOnly && !isL1b) continue;
+    for (const auto& col : columns) {
+      // If we are in L2 and the column is L1b only, skip it; if we are in L1b and the column is L2 only, skip it
+      if (col.level == "L1b" && !isL1b) continue;
+      if (col.level == "L2" && isL1b) continue;
       colNames.push_back(col.name);
       colFormats.push_back(col.format);
       colUnits.push_back(col.unit);
@@ -272,6 +284,10 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     m_ScienceTable->addKey("INSTRUME", "GCT", "Instrument name");
     m_ScienceTable->addKey("DATAMODE", "SYNC", "Instrument datamode: SYNC or ASYNC");
     m_ScienceTable->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode");
+    // L2 has only Compton events so write its EVENTCLASS 0, EVENTCLASS is now a header keyword, not a column
+    if (m_OutputDataLevel == 2) {
+      m_ScienceTable->addKey("EVENTCLASS", 0, "Event classification code number");
+    }
     m_ScienceTable->addKey("OBSERVER", "John Tomsick", "Principal Investigator");
     m_ScienceTable->addKey("OBS_ID", "YYYYMMDD", "Observation ID"); //should match the YYYYMMDD of the filename
     m_ScienceTable->addKey("OBJECT", "ALLSKY", "Object/Target name or ALLSKY");
@@ -327,6 +343,24 @@ bool MModuleSaverMeasurementsFITS::AnalyzeEvent(MReadOutAssembly* Event)
     m_TotalEventsSkipped++;
     Event->SetAnalysisProgress(MAssembly::c_EventSaver);
     return true;
+  }
+
+  // If L2 mode
+  if (m_OutputDataLevel == 2) {
+    MPhysicalEvent* L2Event = Event->GetPhysicalEvent();
+    MComptonEvent* L2Compton = nullptr;
+
+    // Check whether this is a compton event
+    if (L2Event != nullptr && L2Event->GetType() == MPhysicalEvent::c_Compton) {
+      L2Compton = dynamic_cast<MComptonEvent*>(L2Event);
+    }
+
+    //Skip if this is not a Compton event, or if Revan returns a different NHits than Nuclearizer, or if it has more hits than the 10 L2 columns
+    if (L2Compton == nullptr || L2Event->GetNHits() != Event->GetNHits() || Event->GetNHits() > 10) {
+      m_TotalEventsSkipped++;
+      Event->SetAnalysisProgress(MAssembly::c_EventSaver);
+      return true;
+    }
   }
 
   // Extract event-level data
@@ -494,6 +528,25 @@ bool MModuleSaverMeasurementsFITS::AnalyzeEvent(MReadOutAssembly* Event)
     m_BatchQUALITY_FLAG.push_back(quality_flag);
   }
 
+  // L2-only columns: put 0 as placeholder for now
+  if (m_OutputDataLevel == 2) {
+    float zero = 0.0f;
+    std::valarray<float> zeroArray(zero, 3);
+
+    // TODO: compute TOTAL_ENERGY, PHI, PSI_SC, CHI_SC, PSICHI_SC_CART and FIRST_DISTANCE
+    m_BatchTOTAL_ENERGY.push_back(zero);
+    m_BatchPHI.push_back(zero);
+    m_BatchPSI_SC.push_back(zero);
+    m_BatchCHI_SC.push_back(zero);
+    m_BatchPSICHI_SC_CART.push_back(zeroArray);
+    m_BatchFIRST_DISTANCE.push_back(zero);
+
+    // TODO: compute PSI_GAL, CHI_GAL and PSICHI_GAL_CART
+    m_BatchPSI_GAL.push_back(zero);
+    m_BatchCHI_GAL.push_back(zero);
+    m_BatchPSICHI_GAL_CART.push_back(zeroArray);
+  }
+
   m_BatchEventCount++;
 
   // Write batch if full
@@ -554,6 +607,19 @@ bool MModuleSaverMeasurementsFITS::FlushBatch()
       m_ScienceTable->column("QUALITY_FLAG").write(m_BatchQUALITY_FLAG, m_BatchStartRow);
     }
 
+    // Write L2-only columns
+    if (m_OutputDataLevel == 2) {
+      m_ScienceTable->column("TOTAL_ENERGY").write(m_BatchTOTAL_ENERGY, m_BatchStartRow);
+      m_ScienceTable->column("PHI").write(m_BatchPHI, m_BatchStartRow);
+      m_ScienceTable->column("PSI_GAL").write(m_BatchPSI_GAL, m_BatchStartRow);
+      m_ScienceTable->column("CHI_GAL").write(m_BatchCHI_GAL, m_BatchStartRow);
+      m_ScienceTable->column("PSICHI_GAL_CART").writeArrays(m_BatchPSICHI_GAL_CART, m_BatchStartRow);
+      m_ScienceTable->column("PSI_SC").write(m_BatchPSI_SC, m_BatchStartRow);
+      m_ScienceTable->column("CHI_SC").write(m_BatchCHI_SC, m_BatchStartRow);
+      m_ScienceTable->column("PSICHI_SC_CART").writeArrays(m_BatchPSICHI_SC_CART, m_BatchStartRow);
+      m_ScienceTable->column("FIRST_DISTANCE").write(m_BatchFIRST_DISTANCE, m_BatchStartRow);
+    }
+
     // Update tracking
     m_TotalEventsWritten += m_BatchEventCount;
     m_BatchStartRow += m_BatchEventCount;
@@ -582,6 +648,17 @@ bool MModuleSaverMeasurementsFITS::FlushBatch()
     m_BatchENERGY_ERR.clear();
     m_BatchVETO.clear();
     m_BatchQUALITY_FLAG.clear();
+
+    // Clear batch vectors - L2-only columns
+    m_BatchTOTAL_ENERGY.clear();
+    m_BatchPHI.clear();
+    m_BatchPSI_GAL.clear();
+    m_BatchCHI_GAL.clear();
+    m_BatchPSICHI_GAL_CART.clear();
+    m_BatchPSI_SC.clear();
+    m_BatchCHI_SC.clear();
+    m_BatchPSICHI_SC_CART.clear();
+    m_BatchFIRST_DISTANCE.clear();
 
     m_BatchEventCount = 0;
 

@@ -33,6 +33,8 @@ using namespace std;
 #include "MFile.h"
 #include "MTime.h"
 #include "MPhotoEvent.h"
+#include "MComptonEvent.h"
+#include "MPhysicalEventHit.h"
 
 // Nuclearizer:
 #include "MAssembly.h"
@@ -570,17 +572,38 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
 {
   bool Passed = true;
 
-  MReadOutAssembly* E1 = CreateEvent(1, 100.0, 2);
+  // A Compton event built from the event's hits
+  auto MakeCompton = [](MReadOutAssembly* E, MComptonEvent& C) {
+    vector<MPhysicalEventHit> Hits;
+    for (unsigned int h = 0; h < E->GetNHits(); ++h) {
+      MPhysicalEventHit PH;
+      PH.Set(E->GetHit(h)->GetPosition(), E->GetHit(h)->GetPositionResolution(), E->GetHit(h)->GetEnergy(), E->GetHit(h)->GetEnergyResolution(), MTime(0), MTime(0));
+      Hits.push_back(PH);
+    }
+    C.Assimilate(Hits);
+    E->SetPhysicalEvent(&C);
+  };
+
+  // Event 1: good Compton event with 3 hits (100, 110, 120 keV)
+  MReadOutAssembly* E1 = CreateEvent(1, 100.0, 3);
+  MComptonEvent C1; MakeCompton(E1, C1);
+  // Event 2: bad event with 1 hit
   MReadOutAssembly* E2 = CreateEvent(2, 101.0, 1);
   E2->SetStripPairingError("bad pairing");
+  // Event 3: good Compton event with 10 hits
   MReadOutAssembly* E3 = CreateEvent(3, 102.0, 10);
-  vector<MReadOutAssembly*> Events = { E1, E2, E3 };
+  MComptonEvent C3; MakeCompton(E3, C3);
+  // Event 4: not a Compton event
+  MReadOutAssembly* E4 = CreateEvent(4, 103.0, 3);
+
+  vector<MReadOutAssembly*> Events = { E1, E2, E3, E4 };
   MString File = WriteEvents("l2.fits", 2, Events);
   Passed = EvaluateTrue("AnalyzeEvent()", "L2 bad event", "Skipped events still get the c_EventSaver analysis progress", E2->HasAnalysisProgress(MAssembly::c_EventSaver)) && Passed;
   for (MReadOutAssembly* E : Events) delete E;
 
   Passed = Evaluate("Finalize()", "L2", "The extension is GCT_L2", ReadKey(File, "EXTNAME"), MString("GCT_L2")) && Passed;
-  Passed = Evaluate("Finalize()", "L2", "Bad events are screened out: two rows", CountRows(File), 2L) && Passed;
+  Passed = Evaluate("Finalize()", "L2", "Only the good Compton events 1 and 3 are written: two rows", CountRows(File), 2L) && Passed;
+  Passed = EvaluateNear("Finalize()", "L2", "The EVENTCLASS keyword is 0 (only Compton events)", ReadDoubleKey(File, "EVENTCLASS"), 0.0, 1e-12) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no VETO column", HasColumn(File, "VETO")) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no QUALITY_FLAG column", HasColumn(File, "QUALITY_FLAG")) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no EVENTCLASS column", HasColumn(File, "EVENTCLASS")) && Passed;
@@ -601,6 +624,12 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
     Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "Unused entries are zero-padded", Energy[0][5], 0.0, 1e-12) && Passed;
   }
 
+  // Check the L2-only columns exist
+  vector<MString> L2Only = { "TOTAL_ENERGY", "PHI", "PSI_GAL", "CHI_GAL", "PSICHI_GAL_CART", "PSI_SC", "CHI_SC", "PSICHI_SC_CART", "FIRST_DISTANCE" };
+  for (MString Name : L2Only) {
+    Passed = EvaluateTrue("Finalize()", "L2", MString("There is a ") + Name + MString(" column"), HasColumn(File, Name)) && Passed;
+  }
+
   // More than 10 hits do not fit into the fixed-length L2 arrays: this must not corrupt memory
   MString Big = GetTemporaryFileName("l2big.fits");
   bool NoCrash = RunInChild([this, Big]() -> bool {
@@ -619,7 +648,7 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
     }
     return true;
   });
-  Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "L2 event with 40 hits", "An event with more than 10 hits is handled without crashing and NUMHIT fits the 10-element arrays", NoCrash)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2 event with 40 hits", "An event with more than 10 hits is skipped without crashing", NoCrash) && Passed;
 
   return Passed;
 }

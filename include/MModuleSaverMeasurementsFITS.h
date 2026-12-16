@@ -164,6 +164,17 @@ class MModuleSaverMeasurementsFITS : public MModule
   std::vector<std::valarray<float>> m_BatchENERGY;
   std::vector<std::valarray<float>> m_BatchENERGY_ERR;
 
+  //! Batch data storage for the L2-only columns
+  std::vector<float> m_BatchTOTAL_ENERGY;
+  std::vector<float> m_BatchPHI;
+  std::vector<float> m_BatchPSI_GAL;
+  std::vector<float> m_BatchCHI_GAL;
+  std::vector<std::valarray<float>> m_BatchPSICHI_GAL_CART; // 3E
+  std::vector<float> m_BatchPSI_SC;
+  std::vector<float> m_BatchCHI_SC;
+  std::vector<std::valarray<float>> m_BatchPSICHI_SC_CART; // 3E
+  std::vector<float> m_BatchFIRST_DISTANCE;
+
 
 #ifdef ___CLING___
  public:
