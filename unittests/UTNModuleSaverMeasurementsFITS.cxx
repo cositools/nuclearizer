@@ -11,6 +11,7 @@
 
 // Standard libs:
 #include <algorithm>
+#include <fstream>
 #include <iostream>
 #include <dlfcn.h>
 #include <functional>
@@ -70,6 +71,8 @@ class UTNModuleSaverMeasurementsFITS : public MUnitTest
   bool TestL1b();
   //! Test the L2 mode
   bool TestL2();
+  //! Test the GTI written from the SAA file
+  bool TestGTI();
   //! Test writing more events than one batch
   bool TestBatches();
   //! Test writing the same file twice
@@ -78,19 +81,19 @@ class UTNModuleSaverMeasurementsFITS : public MUnitTest
   //! Create an event with NHits hits of energy 100 + 10*h keV
   MReadOutAssembly* CreateEvent(unsigned long ID, double TimeRTS, unsigned int NHits);
   //! Write the events with a saver of the given level, return the file name
-  MString WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events);
+  MString WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events, const MString& SAAFileName = "");
   //! Read a numeric column (all rows) via cfitsio; returns false on error
-  bool ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows);
+  bool ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows, int HDU = 1);
   //! Return the shape of a read column as its row lengths separated by spaces, e.g. "2 1 3 1"
   MString ColumnShape(const vector<vector<double>>& Rows) const;
   //! Read a string column (all rows) via cfitsio; returns false on error
   bool ReadStringColumn(const MString& FileName, const MString& Column, vector<string>& Rows);
-  //! Return the number of rows of the first extension, -1 on error
-  long CountRows(const MString& FileName);
-  //! Return true if the first extension has the given column
-  bool HasColumn(const MString& FileName, const MString& Column);
-  //! Read a string keyword of the first extension
-  MString ReadKey(const MString& FileName, const MString& Key);
+  //! Return the number of rows of the extension HDU, -1 on error
+  long CountRows(const MString& FileName, int HDU = 1);
+  //! Return true if the extension HDU has the given column
+  bool HasColumn(const MString& FileName, const MString& Column, int HDU = 1);
+  //! Read a string keyword of the extension HDU
+  MString ReadKey(const MString& FileName, const MString& Key, int HDU = 1);
   //! Read a double keyword of the first extension, returns g_DoubleNotDefined on error
   double ReadDoubleKey(const MString& FileName, const MString& Key);
   //! Run a function in a child process; returns true if the child exited normally with the function returning true
@@ -111,6 +114,7 @@ bool UTNModuleSaverMeasurementsFITS::Run()
   Passed = TestL1a() && Passed;
   Passed = TestL1b() && Passed;
   Passed = TestL2() && Passed;
+  Passed = TestGTI() && Passed;
   Passed = TestBatches() && Passed;
   Passed = TestRewrite() && Passed;
 
@@ -152,11 +156,12 @@ MReadOutAssembly* UTNModuleSaverMeasurementsFITS::CreateEvent(unsigned long ID, 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNModuleSaverMeasurementsFITS::WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events)
+MString UTNModuleSaverMeasurementsFITS::WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events, const MString& SAAFileName)
 {
   MString FileName = GetTemporaryFileName(Name);
   MModuleSaverMeasurementsFITS S("XmlTagUTNSaverFITS", Level, "UTN FITS saver");
   S.SetFileName(FileName);
+  S.SetSAAFileName(SAAFileName);
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   if (S.Initialize() == true) {
@@ -171,7 +176,7 @@ MString UTNModuleSaverMeasurementsFITS::WriteEvents(const MString& Name, int Lev
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNModuleSaverMeasurementsFITS::ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows)
+bool UTNModuleSaverMeasurementsFITS::ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows, int HDU)
 {
   // The cfitsio functions are resolved at run time since the test executable is not linked against cfitsio directly
   Rows.clear();
@@ -181,7 +186,7 @@ bool UTNModuleSaverMeasurementsFITS::ReadNumericColumn(const MString& FileName, 
 
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
-    CCfits::ExtHDU& T = F.extension(1);
+    CCfits::ExtHDU& T = F.extension(HDU);
     T.makeThisCurrent();
     CCfits::Column& C = T.column(Column.GetString());
     int Index = C.index();
@@ -263,11 +268,11 @@ bool UTNModuleSaverMeasurementsFITS::ReadStringColumn(const MString& FileName, c
 ////////////////////////////////////////////////////////////////////////////////
 
 
-long UTNModuleSaverMeasurementsFITS::CountRows(const MString& FileName)
+long UTNModuleSaverMeasurementsFITS::CountRows(const MString& FileName, int HDU)
 {
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
-    return F.extension(1).rows();
+    return F.extension(HDU).rows();
   } catch (const CCfits::FitsException&) {
     return -1;
   }
@@ -277,11 +282,11 @@ long UTNModuleSaverMeasurementsFITS::CountRows(const MString& FileName)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNModuleSaverMeasurementsFITS::HasColumn(const MString& FileName, const MString& Column)
+bool UTNModuleSaverMeasurementsFITS::HasColumn(const MString& FileName, const MString& Column, int HDU)
 {
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
-    const CCfits::ColMap& Columns = F.extension(1).column();
+    const CCfits::ColMap& Columns = F.extension(HDU).column();
     return Columns.find(Column.GetString()) != Columns.end();
   } catch (const CCfits::FitsException&) {
     return false;
@@ -292,12 +297,12 @@ bool UTNModuleSaverMeasurementsFITS::HasColumn(const MString& FileName, const MS
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNModuleSaverMeasurementsFITS::ReadKey(const MString& FileName, const MString& Key)
+MString UTNModuleSaverMeasurementsFITS::ReadKey(const MString& FileName, const MString& Key, int HDU)
 {
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
     string Value;
-    F.extension(1).readKey(Key.GetString(), Value);
+    F.extension(HDU).readKey(Key.GetString(), Value);
     return MString(Value);
   } catch (const CCfits::FitsException&) {
     return MString("");
@@ -401,11 +406,13 @@ bool UTNModuleSaverMeasurementsFITS::TestConfiguration()
 
   MModuleSaverMeasurementsFITS Writer;
   Writer.SetFileName("/data/out.fits");
+  Writer.SetSAAFileName("/data/saa.csv");
   Passed = Evaluate("SetFileName/GetFileName", "/data/out.fits", "GetFileName returns the set name", Writer.GetFileName(), MString("/data/out.fits")) && Passed;
   MXmlNode* Node = Writer.CreateXmlConfiguration();
   MModuleSaverMeasurementsFITS Reader;
   Passed = EvaluateTrue("ReadXmlConfiguration()", "file name", "ReadXmlConfiguration returns true", Reader.ReadXmlConfiguration(Node)) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "file name", "The file name survives", Reader.GetFileName(), MString("/data/out.fits")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "SAA file name", "The SAA file name survives", Reader.GetSAAFileName(), MString("/data/saa.csv")) && Passed;
   delete Node;
 
   return Passed;
@@ -429,11 +436,25 @@ bool UTNModuleSaverMeasurementsFITS::TestInitializeErrors()
   MModuleSaverMeasurementsFITS BadDirL1a("XmlTagSaverMeasurementsFITSL1a", 0, "L1a saver");
   BadDirL1a.SetFileName(GetTemporaryFileName("nodir") + "/out.fits");
   bool BadDirL1aResult = BadDirL1a.Initialize();
+  MModuleSaverMeasurementsFITS MissingSAA;
+  MissingSAA.SetFileName(GetTemporaryFileName("missing_saa.fits"));
+  MissingSAA.SetSAAFileName(GetTemporaryFileName("does_not_exist.csv"));
+  bool MissingSAAResult = MissingSAA.Initialize();
+  MString BadSAAFileName = GetTemporaryFileName("bad_saa.csv");
+  ofstream BadSAAFile(BadSAAFileName.GetString());
+  BadSAAFile<<"start,stop\n120;110\n";
+  BadSAAFile.close();
+  MModuleSaverMeasurementsFITS BadSAA;
+  BadSAA.SetFileName(GetTemporaryFileName("bad_saa.fits"));
+  BadSAA.SetSAAFileName(BadSAAFileName);
+  bool BadSAAResult = BadSAA.Initialize();
   g_Verbosity = OldVerbosity;
 
   Passed = EvaluateFalse("Initialize()", "no file name", "Initialize returns false", NoNameResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "non-existing directory (L1b)", "Initialize returns false", BadDirResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "non-existing directory (L1a)", "Initialize returns false", BadDirL1aResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing SAA file", "Initialize returns false", MissingSAAResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "bad line in the SAA file", "Initialize returns false", BadSAAResult) && Passed;
 
   return Passed;
 }
@@ -501,6 +522,11 @@ bool UTNModuleSaverMeasurementsFITS::TestL1b()
   Passed = Evaluate("Finalize()", "L1b", "Four rows are written", CountRows(File), 4L) && Passed;
   Passed = EvaluateTrue("Finalize()", "L1b", "The L1b-only column VETO exists", HasColumn(File, "VETO")) && Passed;
   Passed = EvaluateTrue("Finalize()", "L1b", "The L1b-only column QUALITY_FLAG exists", HasColumn(File, "QUALITY_FLAG")) && Passed;
+
+  // Check there is a GTI extension
+  Passed = Evaluate("Finalize()", "L1b GTI", "The 2nd extension is GTI", ReadKey(File, "EXTNAME", 2), MString("GTI")) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L1b GTI", "There is a START column", HasColumn(File, "START", 2)) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L1b GTI", "There is a STOP column", HasColumn(File, "STOP", 2)) && Passed;
   Passed = EvaluateNear("Finalize()", "L1b", "TSTART is the first event time", ReadDoubleKey(File, "TSTART"), 86400.0, 1e-3) && Passed;
 
   vector<vector<double>> Time, NumHit, Energy, EnergyErr, X, Veto, Class, SeqHit;
@@ -608,6 +634,10 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
   Passed = EvaluateFalse("Finalize()", "L2", "There is no QUALITY_FLAG column", HasColumn(File, "QUALITY_FLAG")) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no EVENTCLASS column", HasColumn(File, "EVENTCLASS")) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no SEQHIT column", HasColumn(File, "SEQHIT")) && Passed;
+  // Check there is a GTI extension
+  Passed = Evaluate("Finalize()", "L2 GTI", "The 2nd extension is GTI", ReadKey(File, "EXTNAME", 2), MString("GTI")) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L2 GTI", "There is a START column", HasColumn(File, "START", 2)) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L2 GTI", "There is a STOP column", HasColumn(File, "STOP", 2)) && Passed;
 
   vector<vector<double>> ID, Energy;
   Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The EVENTID column can be read", ReadNumericColumn(File, "EVENTID", ID)) && Passed;
@@ -649,6 +679,41 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
     return true;
   });
   Passed = EvaluateTrue("AnalyzeEvent()", "L2 event with 40 hits", "An event with more than 10 hits is skipped without crashing", NoCrash) && Passed;
+
+  return Passed;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool UTNModuleSaverMeasurementsFITS::TestGTI()
+{
+  bool Passed = true;
+
+  // Make a SAA file
+  MString SAAFileName = GetTemporaryFileName("saa.csv");
+  ofstream SAAFile(SAAFileName.GetString());
+  SAAFile<<"start,stop\n150,160\n50,60\n110,120\n300,400\n";
+  SAAFile.close();
+
+  // Create events from 100 s to 200 s
+  vector<MReadOutAssembly*> Events = { CreateEvent(1, 100.0, 1), CreateEvent(2, 125.0, 1), CreateEvent(3, 200.0, 1) };
+  MString File = WriteEvents("gti.fits", 1, Events, SAAFileName);
+  for (MReadOutAssembly* E : Events) delete E;
+
+  vector<vector<double>> Start, Stop;
+  Passed = Evaluate("Finalize()", "GTI", "The GTI has three rows", CountRows(File, 2), 3L) && Passed;
+  Passed = EvaluateTrue("Finalize()", "GTI", "The START column can be read", ReadNumericColumn(File, "START", Start, 2)) && Passed;
+  Passed = EvaluateTrue("Finalize()", "GTI", "The STOP column can be read", ReadNumericColumn(File, "STOP", Stop, 2)) && Passed;
+  if (Start.size() == 3 && Stop.size() == 3) {
+    Passed = EvaluateNear("Finalize()", "GTI row 1", "START is the first event", Start[0][0], 100.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 1", "STOP is the start of the SAA", Stop[0][0], 110.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 2", "START is the stop of the SAA", Start[1][0], 120.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 2", "STOP is the start of the next SAA", Stop[1][0], 150.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 3", "START is the stop of the next SAA", Start[2][0], 160.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 3", "STOP is the last event", Stop[2][0], 200.0, 1e-9) && Passed;
+  }
 
   return Passed;
 }

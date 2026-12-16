@@ -29,6 +29,7 @@
 // Standard libs:
 #include <algorithm>
 #include <ctime>
+#include <fstream>
 #include <sstream>
 using namespace std;
 
@@ -94,6 +95,7 @@ MModuleSaverMeasurementsFITS::MModuleSaverMeasurementsFITS(MString XmlTag, int O
   m_FITSFile = nullptr;
   m_PrimaryHDU = nullptr;
   m_ScienceTable = nullptr;
+  m_GTITable = nullptr;
   m_TotalEventsWritten = 0;
   m_TotalEventsSkipped = 0;
   m_BatchStartRow = 1;
@@ -137,6 +139,14 @@ bool MModuleSaverMeasurementsFITS::Initialize()
     return MModule::Initialize();
   }
 
+  // Read SAA intervals to write GTI
+  if (m_SAAFileName != "") {
+    if (ReadSAAFile() == false) {
+      if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Unable to read the SAA file: "<<m_SAAFileName<<endl;
+      return false;
+    }
+  }
+
   // Create the FITS file
   if (CreateFITSFile(m_FileName) == false) {
     if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Unable to create FITS file."<<endl;
@@ -144,6 +154,86 @@ bool MModuleSaverMeasurementsFITS::Initialize()
   }
 
   return MModule::Initialize();
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool MModuleSaverMeasurementsFITS::ReadSAAFile()
+{
+  // Read the SAA intervals from the SAA file
+
+  m_SAAIntervals.clear();
+
+  ifstream SAAFile(m_SAAFileName.Data());
+  if (SAAFile.is_open() == false) {
+    return false;
+  }
+
+  // Skip the header line
+  string line;
+  getline(SAAFile, line);
+
+  while (getline(SAAFile, line)) {
+    // Skip empty lines
+    if (line.find_first_not_of(" \t\r") == string::npos) continue;
+
+    double start = 0;
+    double stop = 0;
+    char comma = ' ';
+    istringstream lineStream(line);
+    lineStream >> start >> comma >> stop;
+    if (lineStream.fail() == true || comma != ',' || stop < start) {
+      if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Bad line in the SAA file: "<<line<<endl;
+      return false;
+    }
+    m_SAAIntervals.push_back({start, stop});
+  }
+
+  // Sort the SAA intervals by start time
+  sort(m_SAAIntervals.begin(), m_SAAIntervals.end(), [](const SAAInterval& a, const SAAInterval& b) { return a.start < b.start; });
+
+  return true;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+void MModuleSaverMeasurementsFITS::WriteGTI()
+{
+  // Write the GTI rows
+
+  std::vector<double> gtiStarts;
+  std::vector<double> gtiStops;
+
+  double start = m_FirstEventTime_RTS;
+
+  for (const auto& saa : m_SAAIntervals) {
+
+    if (saa.stop <= start || saa.start >= m_LastEventTime_RTS) continue;
+
+    // The good time ends where the SAA starts
+    if (saa.start > start) {
+      gtiStarts.push_back(start);
+      gtiStops.push_back(saa.start);
+    }
+
+    // The next good time starts where the SAA ends
+    start = saa.stop;
+  }
+
+  // The last good time ends at the last event
+  if (start < m_LastEventTime_RTS) {
+    gtiStarts.push_back(start);
+    gtiStops.push_back(m_LastEventTime_RTS);
+  }
+
+  if (gtiStarts.empty() == false) {
+    m_GTITable->column("START").write(gtiStarts, 1);
+    m_GTITable->column("STOP").write(gtiStops, 1);
+  }
 }
 
 
@@ -311,6 +401,45 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     m_ScienceTable->addKey("SEQPNUM", 0, "Times the dataset has been processed");
     m_ScienceTable->addKey("ORIGIN", "SSL", "Origin of the FITS files");
     m_ScienceTable->addKey("DATE", string(dateBuffer), "File creation date (UTC)"); //DATE should have the date of the file creation (same as primary header)
+    // CHECKSUM and DATASUM are written at file close in Finalize()
+
+    // GTI extension for both L1b and L2
+    std::vector<string> gtiNames = {"START", "STOP"};
+    std::vector<string> gtiFormats = {"1D", "1D"};
+    std::vector<string> gtiUnits = {"s", "s"};
+
+    m_GTITable = m_FITSFile->addTable("GTI", 0, gtiNames, gtiFormats, gtiUnits);
+
+    m_GTITable->addKey("EXTNAME", "GTI", "Binary table extension name");
+    m_GTITable->addKey("HDUCLASS", "OGIP", "Format conforms to OGIP/GSFC standards");
+    m_GTITable->addKey("HDUCLAS1", "GTI", "First class level");
+    m_GTITable->addKey("HDUCLAS2", "STANDARD", "Second class level");
+    m_GTITable->addKey("TELESCOP", "COSI", "Telescope (mission) name");
+    m_GTITable->addKey("INSTRUME", "GCT", "Instrument name");
+    m_GTITable->addKey("DATAMODE", "SYNC", "Instrument datamode: SYNC or ASYNC");
+    m_GTITable->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode");
+    m_GTITable->addKey("OBSERVER", "John Tomsick", "Principal Investigator");
+    m_GTITable->addKey("OBS_ID", "YYYYMMDD", "Observation ID"); //placeholder, this will be written in Finalize()
+    m_GTITable->addKey("OBJECT", "ALLSKY", "Object/Target name or ALLSKY");
+    m_GTITable->addKey("TIMESYS", "TT", "Reference Time System");
+    m_GTITable->addKey("MJDREFI", 60676, "MJD reference day 1 Jan 2025 00:00:00");
+    m_GTITable->addKey("MJDREFF", 8.007407407407E-04, "MJD reference (fraction of day)");
+    m_GTITable->addKey("TIMEREF", "LOCAL", "Reference Frame");
+    m_GTITable->addKey("TASSIGN", "SATELLITE", "Time assigned by clock");
+    m_GTITable->addKey("TIMEUNIT", "s", "Time unit for timing header keyword");
+    m_GTITable->addKey("TSTART", 0.0, "[s] Observation start"); //placeholder, this will be written in Finalize()
+    m_GTITable->addKey("TSTOP", 0.0, "[s] Observation stop"); //
+    m_GTITable->addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start date of observations"); //placeholder, this will be written in Finalize()
+    m_GTITable->addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "End date of observations");
+    m_GTITable->addKey("CLOCKAPP", false, "Clock correction applied ? (F/T)");
+    m_GTITable->addKey("ORIGIN", "SSL", "Origin of fits file");
+    m_GTITable->addKey("PROCVER", "00.00.00.00", "Processing script version number");
+    if (m_OutputDataLevel == 2) {
+      m_GTITable->addKey("SOFTVER", "0.0.0", "cosipy software version");
+    }
+    m_GTITable->addKey("CALDBVER", "cs20230401", "CALDB index version used");
+    m_GTITable->addKey("CREATOR", "Nuclearizer", "Software creator of the file");
+    m_GTITable->addKey("DATE", string(dateBuffer), "File creation date");
     // CHECKSUM and DATASUM are written at file close in Finalize()
 
     if (g_Verbosity >= c_Info) cout<<m_XmlTag<<": FITS file created successfully"<<endl;
@@ -719,6 +848,20 @@ void MModuleSaverMeasurementsFITS::Finalize()
       m_PrimaryHDU->addKey("OBS_ID", string(obsIdBuf), "Observation ID");
       m_ScienceTable->addKey("OBS_ID", string(obsIdBuf), "Observation ID");
 
+      // Update GTI HDU
+      if (m_GTITable != nullptr) {
+        m_GTITable->addKey("DATE-OBS", string(startBuf), "Start date of observations");
+        m_GTITable->addKey("DATE-END", string(stopBuf), "End date of observations");
+        m_GTITable->addKey("TSTART", m_FirstEventTime_RTS, "[s] Observation start");
+        m_GTITable->addKey("TSTOP", m_LastEventTime_RTS, "[s] Observation stop");
+        m_GTITable->addKey("OBS_ID", string(obsIdBuf), "Observation ID");
+
+        // Write the GTI rows from the SAA file
+        if (m_SAAFileName != "") {
+          WriteGTI();
+        }
+      }
+
       if (g_Verbosity >= c_Info) {
         cout<<m_XmlTag<<": Updated time headers — DATE-OBS="<<startBuf
             <<", DATE-END="<<stopBuf<<", TSTART="<<m_FirstEventTime_RTS
@@ -737,6 +880,9 @@ void MModuleSaverMeasurementsFITS::Finalize()
       m_FITSFile->pHDU().writeChecksum();
       if (m_ScienceTable != nullptr) {
         m_ScienceTable->writeChecksum();
+      }
+      if (m_GTITable != nullptr) {
+        m_GTITable->writeChecksum();
       }
     } catch (const CCfits::FitsException& e) {
       if (g_Verbosity >= c_Error) {
@@ -775,6 +921,10 @@ bool MModuleSaverMeasurementsFITS::ReadXmlConfiguration(MXmlNode* Node)
   if (FileNameNode != nullptr) {
     m_FileName = FileNameNode->GetValue();
   }
+  MXmlNode* SAAFileNameNode = Node->GetNode("SAAFileName");
+  if (SAAFileNameNode != nullptr) {
+    m_SAAFileName = SAAFileNameNode->GetValue();
+  }
   return true;
 }
 
@@ -788,6 +938,7 @@ MXmlNode* MModuleSaverMeasurementsFITS::CreateXmlConfiguration()
 
   MXmlNode* Node = new MXmlNode(0, m_XmlTag);
   new MXmlNode(Node, "FileName", m_FileName);
+  new MXmlNode(Node, "SAAFileName", m_SAAFileName);
 
 
   return Node;

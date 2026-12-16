@@ -77,10 +77,19 @@ class MModuleSaverMeasurementsFITS : public MModule
   //! Get the output file name
   MString GetFileName() const { return m_FileName; }
 
+  //! Set the SAA file name (used to write the GTI)
+  void SetSAAFileName(const MString& SAAFileName) { m_SAAFileName = SAAFileName; }
+  //! Get the SAA file name
+  MString GetSAAFileName() const { return m_SAAFileName; }
+
   // protected methods:
  protected:
   //! Create the FITS file and extensions
   bool CreateFITSFile(MString FileName);
+  //! Read the SAA intervals from the SAA file
+  bool ReadSAAFile();
+  //! Write the GTI rows
+  void WriteGTI();
   //! Flush current batch to FITS file
   bool FlushBatch();
   //! Configure predecessor requirements for the selected output level
@@ -100,6 +109,16 @@ class MModuleSaverMeasurementsFITS : public MModule
   //! Output file name
   MString m_FileName;
 
+  //! SAA file name (a CSV file)
+  MString m_SAAFileName;
+  //! One SAA interval, in mission seconds
+  struct SAAInterval {
+    double start;
+    double stop;
+  };
+  //! SAA intervals read from the SAA file, sorted by start
+  std::vector<SAAInterval> m_SAAIntervals;
+
   //! Output data level: 0 = L1a (raw hits), 1 = L1b (all events, with QUALITY_FLAG), 2 = L2 (screened, no QUALITY_FLAG)
   int m_OutputDataLevel;
 
@@ -114,6 +133,9 @@ class MModuleSaverMeasurementsFITS : public MModule
 
   //! Science data table extension
   ExtHDU* m_ScienceTable;
+
+  //! GTI table extension (2nd extension)
+  ExtHDU* m_GTITable;
 
   //! Total number of events written
   long m_TotalEventsWritten;

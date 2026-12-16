@@ -273,6 +273,12 @@ bool UTNFITSWriterL1a::TestCreate()
       Passed = EvaluateTrue("Create()", MString("column ") + N, "The column exists", Columns.find(N) != Columns.end()) && Passed;
     }
     Passed = Evaluate("Create()", "new file", "The table has 11 columns", (unsigned int) Columns.size(), 11u) && Passed;
+
+    // Check there is a GTI extension
+    CCfits::ExtHDU& GTI = F.extension(2);
+    Passed = Evaluate("Create()", "GTI", "The 2nd extension is GTI", MString(GTI.name()), MString("GTI")) && Passed;
+    Passed = EvaluateTrue("Create()", "GTI", "There is a START column", GTI.column().find("START") != GTI.column().end()) && Passed;
+    Passed = EvaluateTrue("Create()", "GTI", "There is a STOP column", GTI.column().find("STOP") != GTI.column().end()) && Passed;
   } catch (const CCfits::FitsException&) {
     Passed = EvaluateTrue("Create()", "new file", "The file can be opened with CCfits", false) && Passed;
   }
@@ -550,7 +556,7 @@ bool UTNFITSWriterL1a::TestOverwrite()
     W2.Close();
   }
   Passed = EvaluateTrue("Create()", "existing file", "Creating over an existing file succeeds", Second) && Passed;
-  Passed = Evaluate("Create()", "existing file", "There is exactly one extension", CountExtensions(FileName), 1L) && Passed;
+  Passed = Evaluate("Create()", "existing file", "There are exactly two extensions (GCT_L1A and GTI)", CountExtensions(FileName), 2L) && Passed;
   vector<MReadOutAssembly*> R = ReadWithLoader(FileName);
   Passed = ExpectedToFail(Evaluate("Create()", "existing file", "Only the new event is read back", (unsigned int) R.size(), 1u)) && Passed;
   if (R.size() >= 1) {

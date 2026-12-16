@@ -74,6 +74,11 @@ void MGUIOptionsSaverMeasurementsFITS::Create()
   m_FileSelectorFITS->SetFileType("FITS file", "*.fit");
   m_OptionsFrame->AddFrame(m_FileSelectorFITS, LabelLayout);
 
+  m_FileSelectorSAA = new MGUIEFileSelector(m_OptionsFrame, "Please select the SAA file:",
+    dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->GetSAAFileName());
+  m_FileSelectorSAA->SetFileType("SAA file", "*.csv");
+  m_OptionsFrame->AddFrame(m_FileSelectorSAA, LabelLayout);
+
   PostCreate();
 }
 
@@ -117,6 +122,7 @@ bool MGUIOptionsSaverMeasurementsFITS::OnApply()
   // Modify this to store the data in the module!
 
   dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->SetFileName(m_FileSelectorFITS->GetFileName());
+  dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->SetSAAFileName(m_FileSelectorSAA->GetFileName());
 
   return true;
 }

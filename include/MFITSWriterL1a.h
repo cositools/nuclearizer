@@ -60,6 +60,8 @@ class MFITSWriterL1a
   CCfits::FITS* m_FITSFile;
   //! The GCT_L1A science table extension
   CCfits::ExtHDU* m_Table;
+  //! The GTI table extension (2nd extension)
+  CCfits::ExtHDU* m_GTITable;
 
   long m_BatchStartRow;
   long m_BatchEventCount;
