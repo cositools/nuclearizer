@@ -187,7 +187,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
 
     // Add some keywords to primary HDU
     m_PrimaryHDU->addKey("TELESCOP", "COSI", "Mission name");
-    m_PrimaryHDU->addKey("INSTRUME", "GED", "Instrument name");
+    m_PrimaryHDU->addKey("INSTRUME", "GCT", "Instrument name");
     m_PrimaryHDU->addKey("OBS_ID", "YYYYMMDD", "Observation ID"); //OBS_ID should have the same YYYYMMDD as the filename
     m_PrimaryHDU->addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start Date");  //DATE-OBS should have the start date and time of the data, and this should match the YYYYMMDD in the filename
     m_PrimaryHDU->addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "Stop Date");   //DATE-END should have the stop time of the data, i.e. the last timestamp
@@ -202,21 +202,21 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
 
     m_PrimaryHDU->addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
 
-    // Define columns for science data table per HEASARC Tech Agreement v1.1.
     bool isL1b = (m_OutputDataLevel == 1);
-    string seqHitFormat = isL1b ? "PB(50)" : "10B";
     string hitFormat    = isL1b ? "PE(50)" : "10E";
 
     struct ColSpec { string name, format, unit, comment; bool isL1bOnly; };
+
+    // EVENTCLASS in L2 is now a header keyword, not a column
     const std::vector<ColSpec> colsGedL1b = {
       {"TIME",          "1D",         "s",   "Mission Time in sec since 01 Jan 2025 00:00:00",                                      false},
       {"EVENTID",       "1J",         "",    "Event ID, unique number that starts at 1 each day",                                   false},
       {"EVENTTYPE",     "1B",         "",    "Type of event",                                                                       true },
-      {"EVENTCLASS",    "1B",         "",    "0=Compton, 1=photoabsor, 2=charge particle, 4=pair, 5=unknown",                       false},
+      {"EVENTCLASS",    "1B",         "",    "0=Compton, 1=photoabsor, 2=charge particle, 4=pair, 5=unknown",                       true },
       {"NUMHIT",        "1B",         "",    "Number of Hits",                                                                      false},
       {"STATTEST",      "8E",         "",    "Statistical Test",                                                                    true },
       {"VETO",          "1B",         "",    "Veto flag: 0=none, 1=hard ACD veto, 2=soft ACD veto, 3=guard ring veto",              true },
-      {"SEQHIT",        seqHitFormat, "",    "Sequence of the Hits",                                                                false},
+      {"SEQHIT",        "PB(50)",     "",    "Sequence of the Hits",                                                                true },
       {"X",             hitFormat,    "cm",  "X Location of the HITS",                                                              false},
       {"Y",             hitFormat,    "cm",  "Y Location of the HITS",                                                              false},
       {"Z",             hitFormat,    "cm",  "Z Location of the HITS",                                                              false},
@@ -247,7 +247,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     }
 
     // Create binary table extension
-    string extName = (m_OutputDataLevel == 2) ? "GED_L2" : "GED_L1B";
+    string extName = (m_OutputDataLevel == 2) ? "GCT_L2" : "GCT_L1B";
     m_ScienceTable = m_FITSFile->addTable(extName, 0, colNames, colFormats, colUnits);
 
     {
@@ -269,7 +269,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     // Add keywords to science table
     m_ScienceTable->addKey("EXTNAME", extName, "name of this HDU");
     m_ScienceTable->addKey("TELESCOP", "COSI", "Telescope mission name");
-    m_ScienceTable->addKey("INSTRUME", "GED", "Instrument name");
+    m_ScienceTable->addKey("INSTRUME", "GCT", "Instrument name");
     m_ScienceTable->addKey("DATAMODE", "SYNC", "Instrument datamode: SYNC or ASYNC");
     m_ScienceTable->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode");
     m_ScienceTable->addKey("OBSERVER", "John Tomsick", "Principal Investigator");
@@ -472,9 +472,7 @@ bool MModuleSaverMeasurementsFITS::AnalyzeEvent(MReadOutAssembly* Event)
   // Add to batch
   m_BatchTIME.push_back(time);
   m_BatchEVENTID.push_back(eventID);
-  m_BatchEVENTCLASS.push_back(eventClass);
   m_BatchNUMHIT.push_back((uint8_t)numHits);
-  m_BatchSEQHIT.push_back(seqHitArr);
   m_BatchRECOILDIR.push_back(recoilDir);
   m_BatchRECOILDIR_ERR.push_back(recoilDirErr);
   m_BatchX.push_back(x);
@@ -486,9 +484,11 @@ bool MModuleSaverMeasurementsFITS::AnalyzeEvent(MReadOutAssembly* Event)
   m_BatchENERGY.push_back(energy);
   m_BatchENERGY_ERR.push_back(energy_err);
 
-  // L1b-only columns (VENTTYPE, STATTEST, VETO, QUALITY_FLAG)
+  // L1b-only columns (EVENTTYPE, EVENTCLASS, STATTEST, VETO, SEQHIT, QUALITY_FLAG)
   if (m_OutputDataLevel == 1) {
     m_BatchEVENTTYPE.push_back(eventType);
+    m_BatchEVENTCLASS.push_back(eventClass);
+    m_BatchSEQHIT.push_back(seqHitArr);
     m_BatchSTATTEST.push_back(statTest);
     m_BatchVETO.push_back(veto);
     m_BatchQUALITY_FLAG.push_back(quality_flag);
@@ -532,9 +532,7 @@ bool MModuleSaverMeasurementsFITS::FlushBatch()
     // Write columns common to both L1b and L2
     m_ScienceTable->column("TIME").write(m_BatchTIME, m_BatchStartRow);
     m_ScienceTable->column("EVENTID").write(m_BatchEVENTID, m_BatchStartRow);
-    m_ScienceTable->column("EVENTCLASS").write(m_BatchEVENTCLASS, m_BatchStartRow);
     m_ScienceTable->column("NUMHIT").write(m_BatchNUMHIT, m_BatchStartRow);
-    m_ScienceTable->column("SEQHIT").writeArrays(m_BatchSEQHIT, m_BatchStartRow);
     m_ScienceTable->column("RECOILDIR").writeArrays(m_BatchRECOILDIR, m_BatchStartRow);
     m_ScienceTable->column("RECOILDIR_ERR").writeArrays(m_BatchRECOILDIR_ERR, m_BatchStartRow);
     m_ScienceTable->column("X").writeArrays(m_BatchX, m_BatchStartRow);
@@ -549,6 +547,8 @@ bool MModuleSaverMeasurementsFITS::FlushBatch()
     // Write L1b-only columns
     if (m_OutputDataLevel == 1) {
       m_ScienceTable->column("EVENTTYPE").write(m_BatchEVENTTYPE, m_BatchStartRow);
+      m_ScienceTable->column("EVENTCLASS").write(m_BatchEVENTCLASS, m_BatchStartRow);
+      m_ScienceTable->column("SEQHIT").writeArrays(m_BatchSEQHIT, m_BatchStartRow);
       m_ScienceTable->column("STATTEST").writeArrays(m_BatchSTATTEST, m_BatchStartRow);
       m_ScienceTable->column("VETO").write(m_BatchVETO, m_BatchStartRow);
       m_ScienceTable->column("QUALITY_FLAG").write(m_BatchQUALITY_FLAG, m_BatchStartRow);

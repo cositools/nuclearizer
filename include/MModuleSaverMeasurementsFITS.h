@@ -154,7 +154,7 @@ class MModuleSaverMeasurementsFITS : public MModule
   std::vector<std::valarray<float>> m_BatchRECOILDIR_ERR;// 3E
 
   //! Batch data storage for variable-length array columns (hit-level data)
-  std::vector<std::valarray<uint8_t>> m_BatchSEQHIT; //L1b PB(50), L2: 10B
+  std::vector<std::valarray<uint8_t>> m_BatchSEQHIT; // L1b only, PB(50)
   std::vector<std::valarray<float>> m_BatchX;
   std::vector<std::valarray<float>> m_BatchY;
   std::vector<std::valarray<float>> m_BatchZ;
