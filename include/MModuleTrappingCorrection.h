@@ -91,6 +91,11 @@ class MModuleTrappingCorrection : public MModule
   //! Get the sim-based scaling factor given the depth value and detector ID for the LV (isLV == true) or HV (isLV == false) energy
   double GetSimBasedScalingFactor(double DepthVal, unsigned int DetectorID, bool isLV);
 
+  //! Set depth calibration module
+  void SetDepthCalibration(MModuleDepthCalibration* DepthCalibration) {
+    m_DepthCalibration = DepthCalibration;
+  }
+
   // protected methods:
  protected:
 

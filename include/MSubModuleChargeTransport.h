@@ -27,6 +27,7 @@
 #include "MDStrip3D.h"
 
 // Nuclearizer libs:
+#include "MModuleDepthCalibration.h"
 #include "MModuleTrappingCorrection.h"
 
 // Forward declarations:
@@ -118,6 +119,9 @@ class MSubModuleChargeTransport : public MSubModule
   vector<unsigned int> m_DetectorIDs;
 
   list<MDEEStripHit> m_ChargeTransportHits;
+
+  //! Depth calibration module (used for inverse depth calibration)
+  MModuleDepthCalibration m_DepthCalibration;
 
   //! Filename of the depth calibration coefficients (stretch, offset, timing noise, ...)
   MString m_DepthCoefficientsFileName;
