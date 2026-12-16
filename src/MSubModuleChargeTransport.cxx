@@ -433,7 +433,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     auto Lambda = [&](double x) -> double { 
       double a = (x - Eta) / (TMath::Sqrt2() * Sigma);
       double b = (x + Eta) / (TMath::Sqrt2() * Sigma);
-      return SH.m_SimulatedEnergy * CCE / (8.0 * std::pow(Eta, 3)) * (
+      return SH.m_SimulatedEnergy / (8.0 * std::pow(Eta, 3)) * (
         std::erf(b) * (2.0 * std::pow(Eta, 3) + x * (3.0 * std::pow(Eta, 2) - 3.0 * std::pow(Sigma, 2) - std::pow(x, 2))) + 
         std::erf(a) * (2.0 * std::pow(Eta, 3) - x * (3.0 * std::pow(Eta, 2) - 3.0 * std::pow(Sigma, 2) - std::pow(x, 2))) + 
         std::exp(- std::pow(b,2)) * std::sqrt(2 / TMath::Pi()) * Sigma * (Eta * x + (2.0 * std::pow(Eta, 2) - 2.0 * std::pow(Sigma, 2) - std::pow(x, 2))) + 
@@ -449,7 +449,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     MDEEStripHit MainSH = SH;
     MainSH.m_ROE.SetStripID(ID);
     MainSH.m_OppositeStripID = OppositeStripID;
-    MainSH.m_Energy = MainStripEnergy;
+    MainSH.m_Energy = MainStripEnergy * CCE;
     // TODO: Implement a more realistic parameterization to determine nearest-neighbor timing values
     MainSH.m_FastPeakTime = FastPeakTime - 50 * (1 - MainStripEnergy / SH.m_SimulatedEnergy);
     MainSH.m_IsGuardRing = false;
@@ -457,7 +457,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
 
     // create MDEEStripHit for the left NN
     MDEEStripHit NNLeftSH = SH;
-    NNLeftSH.m_Energy = std::max(NNLeftStripEnergy, 0.0);
+    NNLeftSH.m_Energy = std::max(NNLeftStripEnergy * CCE, 0.0);
     NNLeftSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNLeftStripEnergy / SH.m_SimulatedEnergy);
     NNLeftSH.m_OppositeStripID = OppositeStripID;
     if (ID > 0) {
@@ -471,7 +471,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     
     // create MDEEStripHit for the right NN
     MDEEStripHit NNRightSH = SH;
-    NNRightSH.m_Energy = std::max(NNRightStripEnergy, 0.0);
+    NNRightSH.m_Energy = std::max(NNRightStripEnergy * CCE, 0.0);
     NNRightSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNRightStripEnergy / SH.m_SimulatedEnergy);
     NNRightSH.m_OppositeStripID = OppositeStripID;
     if (ID < NStrips - 1) {
