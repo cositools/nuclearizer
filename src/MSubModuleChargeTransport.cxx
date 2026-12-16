@@ -485,7 +485,8 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
 
   } else {
     // TODO: implement charge sharing also for GR events
-    SH.m_Energy = SH.m_SimulatedEnergy;
+    double CCE = m_TrappingCorrection.GetSimBasedScalingFactor(Pos.Z(), DetID, isLV);
+    SH.m_Energy = SH.m_SimulatedEnergy * CCE;
     SH.m_ROE.SetStripID(NStrips);
     SH.m_IsGuardRing = true;
     m_ChargeTransportHits.push_back(SH);
