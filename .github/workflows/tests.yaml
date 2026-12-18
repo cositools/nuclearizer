@@ -132,8 +132,9 @@ jobs:
           set -euo pipefail
           mkdir -p $MEGALIB/lib $MEGALIB/bin
           rm -f "${{ github.workspace }}/bin/generatelinkdef"
-          rsync -a --ignore-existing ${{ github.workspace }}/lib/ $MEGALIB/lib/
-          rsync -a --ignore-existing ${{ github.workspace }}/bin/ $MEGALIB/bin/
+          # End-to-end tests must run this build, replacing any cached Nuclearizer outputs.
+          rsync -a ${{ github.workspace }}/lib/ $MEGALIB/lib/
+          rsync -a ${{ github.workspace }}/bin/ $MEGALIB/bin/
 
       - name: Test Nuclearizer
         shell: micromamba-shell {0}
@@ -141,7 +142,7 @@ jobs:
           set -euo pipefail
           cd $NUCLEARIZER
           export PATH=$MEGALIB/bin:$PATH
-          find $MEGALIB/bin -name "*.gcda" -delete
+          find "$NUCLEARIZER/lib" "$NUCLEARIZER/bin" "$MEGALIB/lib" "$MEGALIB/bin" -name "*.gcda" -delete
           make unittests COVERAGE=1 CXX="ccache g++" CC="ccache gcc" LB=${{ github.workspace }}/lib BN=${{ github.workspace }}/bin -j$(nproc)
           ${{ github.workspace }}/bin/UTNRunner
 
