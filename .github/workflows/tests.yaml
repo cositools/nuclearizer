@@ -161,10 +161,11 @@ jobs:
         shell: micromamba-shell {0}
         run: |
           set -euo pipefail
-          gcovr -r . $MEGALIB/lib/ $MEGALIB/bin/ \
+          # The MEGAlib cache can contain stale copies of Nuclearizer coverage files.
+          gcovr -r . "$NUCLEARIZER/lib/" "$NUCLEARIZER/bin/" \
             --xml coverage.xml \
-            --exclude '$NUCLEARIZER/apps/.*' \
-            --exclude '$NUCLEARIZER/unittests/.*' \
+            --exclude 'apps/.*' \
+            --exclude 'unittests/.*' \
             --exclude-throw-branches --exclude-unreachable-branches \
             --decisions \
             --gcov-delete \
