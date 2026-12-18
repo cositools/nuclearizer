@@ -98,7 +98,9 @@ class MGUIOptionsDEESMEX : public MGUIOptions
   //! Entry field for the maximum number of accepted events
   MGUIEEntry* m_MaximumAcceptedEvents;
   //! ACS DEE energy correction file
-  MGUIEFileSelector* m_ShieldEnergyCorrectionFileSelector;
+  MGUIEFileSelector* m_ACSEnergyCorrectionFileSelector;
+  //! ACS DEE Readout energy calibration file
+  MGUIEFileSelector* m_ACSEnergyCalibrationFileSelector;
   //! Select deadtime constants file
   MGUIEFileSelector* m_DeadtimeFileSelector;
   
