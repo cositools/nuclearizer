@@ -27,6 +27,7 @@
 // MEGAlib libs:
 #include "MGlobal.h"
 #include "MString.h"
+#include "MVector.h"
 
 // Nuclearizer libs:
 #include "MModule.h"
@@ -77,10 +78,15 @@ class MModuleSaverMeasurementsFITS : public MModule
   //! Get the output file name
   MString GetFileName() const { return m_FileName; }
 
-  //! Set the SAA file name (used to write the GTI)
+  //! Set the SAA file name (write GTI)
   void SetSAAFileName(const MString& SAAFileName) { m_SAAFileName = SAAFileName; }
   //! Get the SAA file name
   MString GetSAAFileName() const { return m_SAAFileName; }
+
+  //! Set the attitude file name (write L2 Galactic columns)
+  void SetAttitudeFileName(const MString& AttitudeFileName) { m_AttitudeFileName = AttitudeFileName; }
+  //! Get the attitude file name
+  MString GetAttitudeFileName() const { return m_AttitudeFileName; }
 
   // protected methods:
  protected:
@@ -90,6 +96,10 @@ class MModuleSaverMeasurementsFITS : public MModule
   bool ReadSAAFile();
   //! Write the GTI rows
   void WriteGTI();
+  //! Read the spacecraft axes from the attitude file
+  bool ReadAttitudeFile();
+  //! Return the attitude row whose START to STOP contains the time, -1 if there is none
+  int FindAttitudeRow(double Time) const;
   //! Flush current batch to FITS file
   bool FlushBatch();
   //! Configure predecessor requirements for the selected output level
@@ -118,6 +128,14 @@ class MModuleSaverMeasurementsFITS : public MModule
   };
   //! SAA intervals read from the SAA file, sorted by start
   std::vector<SAAInterval> m_SAAIntervals;
+
+  //! Attitude file name
+  MString m_AttitudeFileName;
+  //! Attitude rows, sorted by START: START and STOP in mission seconds, spacecraft +X and +Z axes as Galactic unit vectors
+  std::vector<double> m_AttitudeStart;
+  std::vector<double> m_AttitudeStop;
+  std::vector<MVector> m_AttitudeXAxis;
+  std::vector<MVector> m_AttitudeZAxis;
 
   //! Output data level: 0 = L1a (raw hits), 1 = L1b (all events, with QUALITY_FLAG), 2 = L2 (screened, no QUALITY_FLAG)
   int m_OutputDataLevel;

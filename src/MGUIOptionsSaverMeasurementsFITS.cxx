@@ -79,6 +79,11 @@ void MGUIOptionsSaverMeasurementsFITS::Create()
   m_FileSelectorSAA->SetFileType("SAA file", "*.csv");
   m_OptionsFrame->AddFrame(m_FileSelectorSAA, LabelLayout);
 
+  m_FileSelectorAttitude = new MGUIEFileSelector(m_OptionsFrame, "Please select the attitude file (L2 Galactic columns):",
+    dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->GetAttitudeFileName());
+  m_FileSelectorAttitude->SetFileType("Attitude file", "*.fits");
+  m_OptionsFrame->AddFrame(m_FileSelectorAttitude, LabelLayout);
+
   PostCreate();
 }
 
@@ -123,6 +128,7 @@ bool MGUIOptionsSaverMeasurementsFITS::OnApply()
 
   dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->SetFileName(m_FileSelectorFITS->GetFileName());
   dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->SetSAAFileName(m_FileSelectorSAA->GetFileName());
+  dynamic_cast<MModuleSaverMeasurementsFITS*>(m_Module)->SetAttitudeFileName(m_FileSelectorAttitude->GetFileName());
 
   return true;
 }

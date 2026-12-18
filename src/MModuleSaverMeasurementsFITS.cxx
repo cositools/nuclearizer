@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <ctime>
 #include <fstream>
+#include <limits>
 #include <sstream>
 using namespace std;
 
@@ -121,6 +122,32 @@ MModuleSaverMeasurementsFITS::~MModuleSaverMeasurementsFITS()
 ////////////////////////////////////////////////////////////////////////////////
 
 
+// J2000 to Galactic rotation matrix
+static const double J2000ToGalactic[3][3] = {
+  {-0.0548755393957145, -0.8734371047274332, -0.4838349917703224},
+  { 0.4941094536233634, -0.4448295942988162,  0.7469822487020499},
+  {-0.8676661356858694, -0.1980763896109499,  0.4559837945175692}
+};
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+static MVector J2000ToGalacticUnitVector(double RA, double Dec)
+{
+  // RA and Dec [deg] in J2000 to a Galactic unit vector
+  MVector j2000(cos(Dec*c_Rad)*cos(RA*c_Rad), cos(Dec*c_Rad)*sin(RA*c_Rad), sin(Dec*c_Rad));
+  double galactic[3];
+  for (int i = 0; i < 3; ++i) {
+    galactic[i] = J2000ToGalactic[i][0]*j2000.X() + J2000ToGalactic[i][1]*j2000.Y() + J2000ToGalactic[i][2]*j2000.Z();
+  }
+  return MVector(galactic[0], galactic[1], galactic[2]);
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
 bool MModuleSaverMeasurementsFITS::Initialize()
 {
   // Initialize the module
@@ -143,6 +170,14 @@ bool MModuleSaverMeasurementsFITS::Initialize()
   if (m_SAAFileName != "") {
     if (ReadSAAFile() == false) {
       if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Unable to read the SAA file: "<<m_SAAFileName<<endl;
+      return false;
+    }
+  }
+
+  // Read the attiude file
+  if (m_OutputDataLevel == 2 && m_AttitudeFileName != "") {
+    if (ReadAttitudeFile() == false) {
+      if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Unable to read the attitude file: "<<m_AttitudeFileName<<endl;
       return false;
     }
   }
@@ -234,6 +269,68 @@ void MModuleSaverMeasurementsFITS::WriteGTI()
     m_GTITable->column("START").write(gtiStarts, 1);
     m_GTITable->column("STOP").write(gtiStops, 1);
   }
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool MModuleSaverMeasurementsFITS::ReadAttitudeFile()
+{
+  // Read START, STOP and the spacecraft +X and +Z axes (RA and DEC in deg, J2000)
+
+  m_AttitudeStart.clear();
+  m_AttitudeStop.clear();
+  m_AttitudeXAxis.clear();
+  m_AttitudeZAxis.clear();
+
+  try {
+    FITS attitudeFile(string(m_AttitudeFileName), RWmode::Read, string("SC_DATA"), true);
+    ExtHDU& table = attitudeFile.extension("SC_DATA");
+    long rows = table.rows();
+    if (rows == 0) return true;
+
+    std::vector<double> raX;
+    std::vector<double> decX;
+    std::vector<double> raZ;
+    std::vector<double> decZ;
+    table.column("START").read(m_AttitudeStart, 1, rows);
+    table.column("STOP").read(m_AttitudeStop, 1, rows);
+    table.column("RA_SCX").read(raX, 1, rows);
+    table.column("DEC_SCX").read(decX, 1, rows);
+    table.column("RA_SCZ").read(raZ, 1, rows);
+    table.column("DEC_SCZ").read(decZ, 1, rows);
+
+    for (long r = 0; r < rows; ++r) {
+      m_AttitudeXAxis.push_back(J2000ToGalacticUnitVector(raX[r], decX[r]));
+      m_AttitudeZAxis.push_back(J2000ToGalacticUnitVector(raZ[r], decZ[r]));
+    }
+  } catch (const CCfits::FitsException& e) {
+    if (g_Verbosity >= c_Error) cout<<m_XmlTag<<": Error reading the attitude file: "<<e.message()<<endl;
+    return false;
+  }
+
+  return true;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+int MModuleSaverMeasurementsFITS::FindAttitudeRow(double Time) const
+{
+  // Find the attitude row with START <= Time < STOP, or return -1 if no row covers the time
+
+  // upper_bound gives the first row that starts after the time
+  auto firstRowAfter = upper_bound(m_AttitudeStart.begin(), m_AttitudeStart.end(), Time);
+  int firstRowAfterIndex = (int)(firstRowAfter - m_AttitudeStart.begin());
+
+  int row = firstRowAfterIndex - 1;
+
+  if (row < 0) return -1;
+  if (Time >= m_AttitudeStop[row]) return -1;
+
+  return row;
 }
 
 
@@ -397,7 +494,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     m_ScienceTable->addKey("HDUCLAS2", "TOTAL", "hduclas2");
     m_ScienceTable->addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
     m_ScienceTable->addKey("PROCVER", "00.00.00.00", "Processing version");  // MM.XX.YY.NN; ICD reserves MM=00 for development/testing
-    m_ScienceTable->addKey("CALDBVER", "cs20230401", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
+    m_ScienceTable->addKey("CALDBVER", "cs20270101", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
     m_ScienceTable->addKey("SEQPNUM", 0, "Times the dataset has been processed");
     m_ScienceTable->addKey("ORIGIN", "SSL", "Origin of the FITS files");
     m_ScienceTable->addKey("DATE", string(dateBuffer), "File creation date (UTC)"); //DATE should have the date of the file creation (same as primary header)
@@ -437,7 +534,7 @@ bool MModuleSaverMeasurementsFITS::CreateFITSFile(MString FileName)
     if (m_OutputDataLevel == 2) {
       m_GTITable->addKey("SOFTVER", "0.0.0", "cosipy software version");
     }
-    m_GTITable->addKey("CALDBVER", "cs20230401", "CALDB index version used");
+    m_GTITable->addKey("CALDBVER", "cs20270101", "CALDB index version used");
     m_GTITable->addKey("CREATOR", "Nuclearizer", "Software creator of the file");
     m_GTITable->addKey("DATE", string(dateBuffer), "File creation date");
     // CHECKSUM and DATASUM are written at file close in Finalize()
@@ -485,7 +582,8 @@ bool MModuleSaverMeasurementsFITS::AnalyzeEvent(MReadOutAssembly* Event)
     }
 
     //Skip if this is not a Compton event, or if Revan returns a different NHits than Nuclearizer, or if it has more hits than the 10 L2 columns
-    if (L2Compton == nullptr || L2Event->GetNHits() != Event->GetNHits() || Event->GetNHits() > 10) {
+    // Also skip if it is not a good event
+    if (L2Compton == nullptr || L2Compton->IsGoodEvent() == false || L2Event->GetNHits() != Event->GetNHits() || Event->GetNHits() > 10) {
       m_TotalEventsSkipped++;
       Event->SetAnalysisProgress(MAssembly::c_EventSaver);
       return true;
@@ -657,23 +755,64 @@ bool MModuleSaverMeasurementsFITS::AnalyzeEvent(MReadOutAssembly* Event)
     m_BatchQUALITY_FLAG.push_back(quality_flag);
   }
 
-  // L2-only columns: put 0 as placeholder for now
+  // L2-only columns
   if (m_OutputDataLevel == 2) {
-    float zero = 0.0f;
-    std::valarray<float> zeroArray(zero, 3);
+    m_BatchTOTAL_ENERGY.push_back(energy.sum());
 
-    // TODO: compute TOTAL_ENERGY, PHI, PSI_SC, CHI_SC, PSICHI_SC_CART and FIRST_DISTANCE
-    m_BatchTOTAL_ENERGY.push_back(zero);
-    m_BatchPHI.push_back(zero);
-    m_BatchPSI_SC.push_back(zero);
-    m_BatchCHI_SC.push_back(zero);
-    m_BatchPSICHI_SC_CART.push_back(zeroArray);
-    m_BatchFIRST_DISTANCE.push_back(zero);
+    // calculate the mag and dir from the first 2 hits
+    MVector firstHit(x[0], y[0], z[0]);
+    MVector secondHit(x[1], y[1], z[1]);
+    MVector secondToFirst = firstHit - secondHit;
+    MVector direction = secondToFirst.Unit();
 
-    // TODO: compute PSI_GAL, CHI_GAL and PSICHI_GAL_CART
-    m_BatchPSI_GAL.push_back(zero);
-    m_BatchCHI_GAL.push_back(zero);
-    m_BatchPSICHI_GAL_CART.push_back(zeroArray);
+    m_BatchFIRST_DISTANCE.push_back((float)secondToFirst.Mag());
+
+    // PSI_SC is the latitude, in Spherical Coordinates
+    m_BatchPSI_SC.push_back((float)asin(direction.Z()));
+
+    // CHI_SC is the azimuth, in Spherical Coordinates
+    double chi = atan2(direction.Y(), direction.X());
+    if (chi < 0) chi += 2*c_Pi;
+    m_BatchCHI_SC.push_back((float)chi);
+
+    // Psi-Chi in Spacecraft coords in Cartesian Coordinates - unit vectors
+    std::valarray<float> directionArray(0.0f, 3);
+    directionArray[0] = (float)direction.X();
+    directionArray[1] = (float)direction.Y();
+    directionArray[2] = (float)direction.Z();
+    m_BatchPSICHI_SC_CART.push_back(directionArray);
+
+    // PHI is the Compton scatter angle
+    MComptonEvent* compton = dynamic_cast<MComptonEvent*>(PE);
+    m_BatchPHI.push_back((float)compton->Phi());
+
+    // Galactic columns: turn the direction with the spacecraft axes at the event time
+    float nan = std::numeric_limits<float>::quiet_NaN();
+    float psiGal = nan;
+    float chiGal = nan;
+    std::valarray<float> galacticArray(nan, 3);
+    int row = FindAttitudeRow(time);
+    if (row >= 0) {
+      MVector xAxis = m_AttitudeXAxis[row];
+      MVector zAxis = m_AttitudeZAxis[row];
+      MVector yAxis = zAxis.Cross(xAxis);
+      MVector galactic = xAxis*direction.X() + yAxis*direction.Y() + zAxis*direction.Z();
+
+      // PSI_GAL is the Galactic latitude, CHI_GAL the Galactic longitude
+      double chiGalactic = atan2(galactic.Y(), galactic.X());
+      if (chiGalactic < 0) chiGalactic += 2*c_Pi;
+
+      chiGal = (float)chiGalactic;
+      psiGal = (float)asin(galactic.Z());
+      
+      galacticArray[0] = (float)galactic.X();
+      galacticArray[1] = (float)galactic.Y();
+      galacticArray[2] = (float)galactic.Z();
+    }
+
+    m_BatchPSI_GAL.push_back(psiGal);
+    m_BatchCHI_GAL.push_back(chiGal);
+    m_BatchPSICHI_GAL_CART.push_back(galacticArray);
   }
 
   m_BatchEventCount++;
@@ -925,6 +1064,10 @@ bool MModuleSaverMeasurementsFITS::ReadXmlConfiguration(MXmlNode* Node)
   if (SAAFileNameNode != nullptr) {
     m_SAAFileName = SAAFileNameNode->GetValue();
   }
+  MXmlNode* AttitudeFileNameNode = Node->GetNode("AttitudeFileName");
+  if (AttitudeFileNameNode != nullptr) {
+    m_AttitudeFileName = AttitudeFileNameNode->GetValue();
+  }
   return true;
 }
 
@@ -939,6 +1082,7 @@ MXmlNode* MModuleSaverMeasurementsFITS::CreateXmlConfiguration()
   MXmlNode* Node = new MXmlNode(0, m_XmlTag);
   new MXmlNode(Node, "FileName", m_FileName);
   new MXmlNode(Node, "SAAFileName", m_SAAFileName);
+  new MXmlNode(Node, "AttitudeFileName", m_AttitudeFileName);
 
 
   return Node;

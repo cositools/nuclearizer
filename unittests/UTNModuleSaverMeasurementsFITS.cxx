@@ -11,6 +11,7 @@
 
 // Standard libs:
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <dlfcn.h>
@@ -73,6 +74,8 @@ class UTNModuleSaverMeasurementsFITS : public MUnitTest
   bool TestL2();
   //! Test the GTI written from the SAA file
   bool TestGTI();
+  //! Test the L2 Galactic columns from the attitude file
+  bool TestGalactic();
   //! Test writing more events than one batch
   bool TestBatches();
   //! Test writing the same file twice
@@ -115,6 +118,7 @@ bool UTNModuleSaverMeasurementsFITS::Run()
   Passed = TestL1b() && Passed;
   Passed = TestL2() && Passed;
   Passed = TestGTI() && Passed;
+  Passed = TestGalactic() && Passed;
   Passed = TestBatches() && Passed;
   Passed = TestRewrite() && Passed;
 
@@ -407,12 +411,14 @@ bool UTNModuleSaverMeasurementsFITS::TestConfiguration()
   MModuleSaverMeasurementsFITS Writer;
   Writer.SetFileName("/data/out.fits");
   Writer.SetSAAFileName("/data/saa.csv");
+  Writer.SetAttitudeFileName("/data/att.fits");
   Passed = Evaluate("SetFileName/GetFileName", "/data/out.fits", "GetFileName returns the set name", Writer.GetFileName(), MString("/data/out.fits")) && Passed;
   MXmlNode* Node = Writer.CreateXmlConfiguration();
   MModuleSaverMeasurementsFITS Reader;
   Passed = EvaluateTrue("ReadXmlConfiguration()", "file name", "ReadXmlConfiguration returns true", Reader.ReadXmlConfiguration(Node)) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "file name", "The file name survives", Reader.GetFileName(), MString("/data/out.fits")) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "SAA file name", "The SAA file name survives", Reader.GetSAAFileName(), MString("/data/saa.csv")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "attitude file name", "The attitude file name survives", Reader.GetAttitudeFileName(), MString("/data/att.fits")) && Passed;
   delete Node;
 
   return Passed;
@@ -448,6 +454,10 @@ bool UTNModuleSaverMeasurementsFITS::TestInitializeErrors()
   BadSAA.SetFileName(GetTemporaryFileName("bad_saa.fits"));
   BadSAA.SetSAAFileName(BadSAAFileName);
   bool BadSAAResult = BadSAA.Initialize();
+  MModuleSaverMeasurementsFITS MissingAttitude("XmlTagUTNSaverFITS", 2, "UTN FITS saver");
+  MissingAttitude.SetFileName(GetTemporaryFileName("missing_attitude.fits"));
+  MissingAttitude.SetAttitudeFileName(GetTemporaryFileName("does_not_exist_att.fits"));
+  bool MissingAttitudeResult = MissingAttitude.Initialize();
   g_Verbosity = OldVerbosity;
 
   Passed = EvaluateFalse("Initialize()", "no file name", "Initialize returns false", NoNameResult) && Passed;
@@ -455,6 +465,7 @@ bool UTNModuleSaverMeasurementsFITS::TestInitializeErrors()
   Passed = EvaluateFalse("Initialize()", "non-existing directory (L1a)", "Initialize returns false", BadDirL1aResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "missing SAA file", "Initialize returns false", MissingSAAResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "bad line in the SAA file", "Initialize returns false", BadSAAResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing attitude file", "Initialize returns false", MissingAttitudeResult) && Passed;
 
   return Passed;
 }
@@ -660,6 +671,32 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
     Passed = EvaluateTrue("Finalize()", "L2", MString("There is a ") + Name + MString(" column"), HasColumn(File, Name)) && Passed;
   }
 
+  // Without an attitude file the Galactic columns are NaN
+  vector<vector<double>> PsiGalactic;
+  if (ReadNumericColumn(File, "PSI_GAL", PsiGalactic) == true && PsiGalactic.size() == 2) {
+    Passed = EvaluateTrue("AnalyzeEvent()", "L2 no attitude", "PSI_GAL is NaN", std::isnan(PsiGalactic[0][0])) && Passed;
+  }
+
+  // Test L2 columns (TotalEnergy, Distance, Psi, Chi, Cart, Phi)
+  MVector SecondToFirst = MVector(0.0, 0.0, 0.0) - MVector(0.5, -0.25, 0.1);
+  MVector Direction = SecondToFirst.Unit();
+  vector<vector<double>> TotalEnergy, Distance, Psi, Chi, Cart, Phi;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The TOTAL_ENERGY column can be read", ReadNumericColumn(File, "TOTAL_ENERGY", TotalEnergy)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The FIRST_DISTANCE column can be read", ReadNumericColumn(File, "FIRST_DISTANCE", Distance)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The PSI_SC column can be read", ReadNumericColumn(File, "PSI_SC", Psi)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The CHI_SC column can be read", ReadNumericColumn(File, "CHI_SC", Chi)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The PSICHI_SC_CART column can be read", ReadNumericColumn(File, "PSICHI_SC_CART", Cart)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The PHI column can be read", ReadNumericColumn(File, "PHI", Phi)) && Passed;
+  if (TotalEnergy.size() == 2 && Distance.size() == 2 && Psi.size() == 2 && Chi.size() == 2 && ColumnShape(Cart) == "3 3" && Phi.size() == 2) {
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "TOTAL_ENERGY is the sum of the hit energies", TotalEnergy[0][0], 330.0, 1e-3) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "FIRST_DISTANCE is the distance between hits 1 and 2", Distance[0][0], SecondToFirst.Mag(), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSI_SC is the latitude of the direction", Psi[0][0], asin(Direction.Z()), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "CHI_SC is the azimuth of the direction", Chi[0][0], atan2(Direction.Y(), Direction.X()), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSICHI_SC_CART x is the direction x", Cart[0][0], Direction.X(), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSICHI_SC_CART y is the direction y", Cart[0][1], Direction.Y(), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSICHI_SC_CART z is the direction z", Cart[0][2], Direction.Z(), 1e-5) && Passed;
+  }
+
   // More than 10 hits do not fit into the fixed-length L2 arrays: this must not corrupt memory
   MString Big = GetTemporaryFileName("l2big.fits");
   bool NoCrash = RunInChild([this, Big]() -> bool {
@@ -713,6 +750,79 @@ bool UTNModuleSaverMeasurementsFITS::TestGTI()
     Passed = EvaluateNear("Finalize()", "GTI row 2", "STOP is the start of the next SAA", Stop[1][0], 150.0, 1e-9) && Passed;
     Passed = EvaluateNear("Finalize()", "GTI row 3", "START is the stop of the next SAA", Start[2][0], 160.0, 1e-9) && Passed;
     Passed = EvaluateNear("Finalize()", "GTI row 3", "STOP is the last event", Stop[2][0], 200.0, 1e-9) && Passed;
+  }
+
+  return Passed;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool UTNModuleSaverMeasurementsFITS::TestGalactic()
+{
+  bool Passed = true;
+
+  // Attitude file with two 1 s rows:
+  // 100-101s: the spacecraft axes are the J2000 axes
+  MString AttitudeFileName = GetTemporaryFileName("attitude.fits");
+  {
+    CCfits::FITS F(AttitudeFileName.GetString(), CCfits::Write);
+    vector<string> Names = { "START", "STOP", "RA_SCX", "DEC_SCX", "RA_SCZ", "DEC_SCZ" };
+    vector<string> Formats = { "1D", "1D", "1E", "1E", "1E", "1E" };
+    vector<string> Units = { "s", "s", "deg", "deg", "deg", "deg" };
+    CCfits::Table* T = F.addTable("SC_DATA", 2, Names, Formats, Units);
+    T->column("START").write(vector<double>{ 100.0, 101.0 }, 1);
+    T->column("STOP").write(vector<double>{ 101.0, 102.0 }, 1);
+    T->column("RA_SCX").write(vector<double>{ 0.0, 90.0 }, 1);
+    T->column("DEC_SCX").write(vector<double>{ 0.0, 0.0 }, 1);
+    T->column("RA_SCZ").write(vector<double>{ 0.0, 0.0 }, 1);
+    T->column("DEC_SCZ").write(vector<double>{ 90.0, 90.0 }, 1);
+  }
+
+  // Three Compton events with the same hits
+  vector<MReadOutAssembly*> Events = { CreateEvent(1, 100.5, 3), CreateEvent(2, 101.5, 3), CreateEvent(3, 105.0, 3) };
+  vector<MComptonEvent> Comptons(Events.size());
+  for (unsigned int e = 0; e < Events.size(); ++e) {
+    vector<MPhysicalEventHit> Hits;
+    for (unsigned int h = 0; h < Events[e]->GetNHits(); ++h) {
+      MPhysicalEventHit PH;
+      PH.Set(Events[e]->GetHit(h)->GetPosition(), Events[e]->GetHit(h)->GetPositionResolution(), Events[e]->GetHit(h)->GetEnergy(), Events[e]->GetHit(h)->GetEnergyResolution(), MTime(0), MTime(0));
+      Hits.push_back(PH);
+    }
+    Comptons[e].Assimilate(Hits);
+    Events[e]->SetPhysicalEvent(&Comptons[e]);
+  }
+
+  MString File = GetTemporaryFileName("galactic.fits");
+  MModuleSaverMeasurementsFITS S("XmlTagUTNSaverFITS", 2, "UTN FITS saver");
+  S.SetFileName(File);
+  S.SetAttitudeFileName(AttitudeFileName);
+  int OldVerbosity = g_Verbosity;
+  g_Verbosity = c_Quiet;
+  bool Initialized = S.Initialize();
+  if (Initialized == true) {
+    for (MReadOutAssembly* E : Events) S.AnalyzeEvent(E);
+    S.Finalize();
+  }
+  g_Verbosity = OldVerbosity;
+  for (MReadOutAssembly* E : Events) delete E;
+  Passed = EvaluateTrue("Initialize()", "Galactic", "Initialize reads the attitude file", Initialized) && Passed;
+
+  // Expected values are from astropy (FK5 J2000 to Galactic) for the same direction
+  vector<vector<double>> Psi, Chi, Cart;
+  bool Read = ReadNumericColumn(File, "PSI_GAL", Psi) && ReadNumericColumn(File, "CHI_GAL", Chi) && ReadNumericColumn(File, "PSICHI_GAL_CART", Cart);
+  Passed = EvaluateTrue("AnalyzeEvent()", "Galactic", "The Galactic columns can be read", Read) && Passed;
+  if (Read == true && Psi.size() == 3) {
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSI_GAL is the Galactic latitude b", Psi[0][0], 0.639065, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "CHI_GAL is the Galactic longitude l", Chi[0][0], 4.394347, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSICHI_GAL_CART x", Cart[0][0], -0.250995, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSICHI_GAL_CART y", Cart[0][1], -0.762401, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSICHI_GAL_CART z", Cart[0][2], 0.596445, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 2", "PSI_GAL with the turned spacecraft", Psi[1][0], 0.496181, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 2", "CHI_GAL with the turned spacecraft", Chi[1][0], 0.048455, 1e-5) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "Galactic no attitude", "PSI_GAL is NaN", std::isnan(Psi[2][0])) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "Galactic no attitude", "CHI_GAL is NaN", std::isnan(Chi[2][0])) && Passed;
   }
 
   return Passed;

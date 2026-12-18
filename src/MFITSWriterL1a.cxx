@@ -166,7 +166,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     m_Table->addKey("HDUCLAS2", "ALL", "hduclas2");
     m_Table->addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
     m_Table->addKey("PROCVER", "00.00.00.00", "Processing version");  // MM.XX.YY.NN; ICD reserves MM=00 for development/testing
-    m_Table->addKey("CALDBVER", "cs20230401", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
+    m_Table->addKey("CALDBVER", "cs20270101", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
     m_Table->addKey("SEQPNUM", 0, "Times the dataset has been processed");
     m_Table->addKey("ORIGIN", "SSL", "Origin of the FITS files");
 
@@ -206,7 +206,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     m_GTITable->addKey("CLOCKAPP", false, "Clock correction applied ? (F/T)");
     m_GTITable->addKey("ORIGIN", "SSL", "Origin of fits file");
     m_GTITable->addKey("PROCVER", "00.00.00.00", "Processing script version number");
-    m_GTITable->addKey("CALDBVER", "cs20230401", "CALDB index version used");
+    m_GTITable->addKey("CALDBVER", "cs20270101", "CALDB index version used");
     m_GTITable->addKey("TLM2FITS", "TBD", "Telemetry converter FITS version"); // ICD 6.1: "Set as TBD value"
     m_GTITable->addKey("CREATOR", "Nuclearizer", "Software creator of the file");
     m_GTITable->addKey("DATE", string(dateBuffer), "File creation date");
