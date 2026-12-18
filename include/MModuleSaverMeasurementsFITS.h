@@ -150,7 +150,7 @@ class MModuleSaverMeasurementsFITS : public MModule
   PHDU* m_PrimaryHDU;
 
   //! Science data table extension
-  ExtHDU* m_ScienceTable;
+  Table* m_ScienceTable;
 
   //! GTI table extension (2nd extension)
   ExtHDU* m_GTITable;

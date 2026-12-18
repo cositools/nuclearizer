@@ -846,6 +846,13 @@ bool MModuleSaverMeasurementsFITS::FlushBatch()
     // Calculate last row for this batch
     long lastRow = m_BatchStartRow + m_BatchEventCount - 1;
 
+    // L1b has variable-length columns, whose descriptors are rescanned when
+    // the table grows. Reserve space for many batches instead of just one.
+    if (m_OutputDataLevel == 1 && lastRow > m_ScienceTable->rows()) {
+      m_ScienceTable->makeThisCurrent();
+      m_ScienceTable->insertRows(m_ScienceTable->rows(), std::max(10000L, lastRow - m_ScienceTable->rows()));
+    }
+
     if (g_Verbosity >= c_Info) {
       cout<< m_XmlTag <<": Writing batch: "<<m_BatchEventCount<<" events (rows "<<m_BatchStartRow<<" to "<<lastRow<<")"<<endl;
     }
@@ -955,6 +962,16 @@ void MModuleSaverMeasurementsFITS::Finalize()
   // Write any remaining events in the batch
   if (m_BatchEventCount > 0) {
     FlushBatch();
+  }
+
+  if (m_OutputDataLevel == 1 && m_ScienceTable != nullptr && m_ScienceTable->rows() > m_TotalEventsWritten) {
+    try {
+      // Remove the reserved rows which did not receive events.
+      m_ScienceTable->makeThisCurrent();
+      m_ScienceTable->deleteRows(m_TotalEventsWritten + 1, m_ScienceTable->rows() - m_TotalEventsWritten);
+    } catch (const CCfits::FitsException& e) {
+      if (g_Verbosity >= c_Error) cout << m_XmlTag << ": Trim rows error: " << e.message() << endl;
+    }
   }
 
   // Update time-related header keywords with actual values from event data: TSTART, TSTOP, DATE-OBS, DATE-END

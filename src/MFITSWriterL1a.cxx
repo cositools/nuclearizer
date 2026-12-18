@@ -30,6 +30,7 @@
 #include "MFITSWriterL1a.h"
 
 // Standard libs:
+#include <algorithm>
 
 // MEGAlib libs:
 #include "MStripHit.h"
@@ -286,6 +287,15 @@ bool MFITSWriterL1a::FlushBatch()
   if (m_BatchEventCount == 0) return true;
   try {
     long firstRow = m_BatchStartRow;
+
+    // Growing a table rescans its variable-length columns. Reserve rows for
+    // many batches at once, and remove unused rows when the file is closed.
+    long lastRow = firstRow + m_BatchEventCount - 1;
+    if (lastRow > m_Table->rows()) {
+      m_Table->makeThisCurrent();
+      m_Table->insertRows(m_Table->rows(), std::max(10000L, lastRow - m_Table->rows()));
+    }
+    
     m_Table->column("TIME").write(m_BatchTIME, firstRow);
     m_Table->column("EVENTID").write(m_BatchEVENTID, firstRow);
     m_Table->column("EVENTTYPE").write(m_BatchEVENTTYPE, firstRow);
@@ -328,6 +338,16 @@ bool MFITSWriterL1a::FlushBatch()
 void MFITSWriterL1a::Close()
 {
   if (m_BatchEventCount > 0) FlushBatch();
+
+  if (m_Table != nullptr && m_Table->rows() >= m_BatchStartRow) {
+    try {
+      // Only the rows which received events belong in the finished file.
+      m_Table->makeThisCurrent();
+      m_Table->deleteRows(m_BatchStartRow, m_Table->rows() - m_BatchStartRow + 1);
+    } catch (const FitsException& e) {
+      if (g_Verbosity >= c_Error) cout << "MFITSWriterL1a: Trim rows error: " << e.message() << endl;
+    }
+  }
 
   if (m_HasEvents && m_Table != nullptr) {
     try {

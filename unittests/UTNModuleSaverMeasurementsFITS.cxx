@@ -837,25 +837,27 @@ bool UTNModuleSaverMeasurementsFITS::TestBatches()
   bool Passed = true;
 
   vector<MReadOutAssembly*> Events;
-  for (unsigned long e = 1; e <= 230; ++e) Events.push_back(CreateEvent(e, 10.0 + e, 1 + e % 4));
+  for (unsigned long e = 1; e <= 10005; ++e) Events.push_back(CreateEvent(e, 10.0 + e, 1 + e % 4));
   MString File = WriteEvents("batches.fits", 1, Events);
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "230 events", "230 rows are written", CountRows(File), 230L) && Passed;
+  // The reserved rows should go to the events table, and not the GTI
+  Passed = Evaluate("Finalize()", "10005 events", "10005 rows are written", CountRows(File), 10005L) && Passed;
+  Passed = Evaluate("Finalize()", "10005 events", "The GTI has no rows", CountRows(File, 2), 0L) && Passed;
   vector<vector<double>> ID;
   bool ReadID = ReadNumericColumn(File, "EVENTID", ID);
-  Passed = EvaluateTrue("AnalyzeEvent()", "230 events", "The EVENTID column can be read", ReadID) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "10005 events", "The EVENTID column can be read", ReadID) && Passed;
   MString Scalar;
-  for (unsigned int i = 0; i < 230; ++i) Scalar += (i == 0) ? "1" : " 1";
-  Passed = Evaluate("AnalyzeEvent()", "230 events", "EVENTID has 230 rows with one element each", ColumnShape(ID), Scalar) && Passed;
+  for (unsigned int i = 0; i < 10005; ++i) Scalar += (i == 0) ? "1" : " 1";
+  Passed = Evaluate("AnalyzeEvent()", "10005 events", "EVENTID has 10005 rows with one element each", ColumnShape(ID), Scalar) && Passed;
   if (ColumnShape(ID) == Scalar) {
     bool InOrder = true;
     for (unsigned int i = 0; i < ID.size(); ++i) {
       if (ID[i][0] != i + 1) InOrder = false;
     }
-    Passed = EvaluateTrue("AnalyzeEvent()", "230 events", "The event IDs are in order across batches", InOrder) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "10005 events", "The event IDs are in order across batches", InOrder) && Passed;
   }
-  Passed = EvaluateNear("Finalize()", "230 events", "TSTOP is the last event time", ReadDoubleKey(File, "TSTOP"), 240.0, 1e-6) && Passed;
+  Passed = EvaluateNear("Finalize()", "10005 events", "TSTOP is the last event time", ReadDoubleKey(File, "TSTOP"), 10015.0, 1e-6) && Passed;
 
   return Passed;
 }

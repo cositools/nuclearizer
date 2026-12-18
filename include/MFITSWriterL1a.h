@@ -59,7 +59,7 @@ class MFITSWriterL1a
   //! The FITS file object
   CCfits::FITS* m_FITSFile;
   //! The GCT_L1A science table extension
-  CCfits::ExtHDU* m_Table;
+  CCfits::Table* m_Table;
   //! The GTI table extension (2nd extension)
   CCfits::ExtHDU* m_GTITable;
 

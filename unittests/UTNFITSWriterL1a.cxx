@@ -202,7 +202,8 @@ vector<MReadOutAssembly*> UTNFITSWriterL1a::ReadWithLoader(const MString& FileNa
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   if (L.Initialize() == true) {
-    for (unsigned int i = 0; i < 10000; ++i) {
+    long Rows = CountRows(FileName);
+    for (long i = 0; i < Rows; ++i) {
       MReadOutAssembly* E = new MReadOutAssembly();
       if (L.AnalyzeEvent(E) == false) {
         delete E;
@@ -380,14 +381,25 @@ bool UTNFITSWriterL1a::TestBatches()
     return EvaluateTrue("Create()", "batches", "Create succeeds", false);
   }
   bool AllWritten = true;
-  for (unsigned long e = 1; e <= 250; ++e) {
+  for (unsigned long e = 1; e <= 10005; ++e) {
     MReadOutAssembly* E = CreateEvent(e, 10.0 + e, 1 + e % 5);
     if (W.Write(E) == false) AllWritten = false;
     delete E;
   }
   W.Close();
-  Passed = EvaluateTrue("Write()", "250 events", "All writes succeed", AllWritten) && Passed;
-  Passed = Evaluate("Close()", "250 events", "250 rows are written across three batches", CountRows(FileName), 250L) && Passed;
+
+  // The reserved rows should go to the events table, and not the GTI
+
+  Passed = EvaluateTrue("Write()", "10005 events", "All writes succeed", AllWritten) && Passed;
+  Passed = Evaluate("Close()", "10005 events", "All 10005 rows are written, including the partial final batch", CountRows(FileName), 10005L) && Passed;
+
+  long GTIRows = -1;
+  try {
+    CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
+    GTIRows = F.extension(2).rows();
+  } catch (const CCfits::FitsException&) {
+  }
+  Passed = Evaluate("Close()", "10005 events", "The GTI has no rows", GTIRows, 0L) && Passed;
 
   vector<MReadOutAssembly*> R = ReadWithLoader(FileName);
   MString IDs;
@@ -398,12 +410,12 @@ bool UTNFITSWriterL1a::TestBatches()
     IDs += MString(R[i]->GetID()) + " ";
     HitCounts += MString(R[i]->GetNStripHits()) + " ";
   }
-  for (unsigned long e = 1; e <= 250; ++e) {
+  for (unsigned long e = 1; e <= 10005; ++e) {
     ExpectedIDs += MString(e) + " ";
     ExpectedHitCounts += MString(1 + e % 5) + " ";
   }
-  Passed = Evaluate("Write()", "250 events", "The event IDs are read back once each and in order", IDs, ExpectedIDs) && Passed;
-  Passed = Evaluate("Write()", "250 events", "The strip hit counts are read back for every event", HitCounts, ExpectedHitCounts) && Passed;
+  Passed = Evaluate("Write()", "10005 events", "The event IDs are read back once each and in order", IDs, ExpectedIDs) && Passed;
+  Passed = Evaluate("Write()", "10005 events", "The strip hit counts are read back for every event", HitCounts, ExpectedHitCounts) && Passed;
   for (MReadOutAssembly* E : R) delete E;
 
   return Passed;
@@ -558,7 +570,7 @@ bool UTNFITSWriterL1a::TestOverwrite()
   Passed = EvaluateTrue("Create()", "existing file", "Creating over an existing file succeeds", Second) && Passed;
   Passed = Evaluate("Create()", "existing file", "There are exactly two extensions (GCT_L1A and GTI)", CountExtensions(FileName), 2L) && Passed;
   vector<MReadOutAssembly*> R = ReadWithLoader(FileName);
-  Passed = ExpectedToFail(Evaluate("Create()", "existing file", "Only the new event is read back", (unsigned int) R.size(), 1u)) && Passed;
+  Passed = Evaluate("Create()", "existing file", "Only the new event is read back", (unsigned int) R.size(), 1u) && Passed;
   if (R.size() >= 1) {
     Passed = Evaluate("Create()", "existing file", "The event read back is the new event 99", R[0]->GetID(), (unsigned long) 99) && Passed;
   }
