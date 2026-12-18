@@ -45,7 +45,7 @@ class MFITSWriterL1a
   //! Default destructor
   virtual ~MFITSWriterL1a();
 
-  //! Create the FITS file + GED_L1A extension. Returns false on error.
+  //! Create the FITS file + GCT_L1A extension. Returns false on error.
   bool Create(const MString& FileName);
   //! Append one event's strip hits as a row. Returns false on error.
   bool Write(MReadOutAssembly* Event);
@@ -58,8 +58,10 @@ class MFITSWriterL1a
  private:
   //! The FITS file object
   CCfits::FITS* m_FITSFile;
-  //! The GED_L1A science table extension
-  CCfits::ExtHDU* m_Table;
+  //! The GCT_L1A science table extension
+  CCfits::Table* m_Table;
+  //! The GTI table extension (2nd extension)
+  CCfits::ExtHDU* m_GTITable;
 
   long m_BatchStartRow;
   long m_BatchEventCount;

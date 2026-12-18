@@ -72,6 +72,10 @@ class MGUIOptionsSaverMeasurementsFITS : public MGUIOptions
  private:
   //! Select which FITS file to save to
   MGUIEFileSelector* m_FileSelectorFITS;
+  //! Select the SAA file (CSV) used to write the GTI
+  MGUIEFileSelector* m_FileSelectorSAA;
+  //! Select the attitude file used to write the L2 Galactic columns
+  MGUIEFileSelector* m_FileSelectorAttitude;
 
   //! Select output level: L1b or L2
 

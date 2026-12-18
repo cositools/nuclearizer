@@ -20,7 +20,7 @@
 //
 // MFITSWriterL1a
 //
-// Writes a GED_L1A (Level 1a, raw strip hits) FITS file. Owned by
+// Writes a GCT_L1A (Level 1a, raw strip hits) FITS file. Owned by
 // MModuleSaverMeasurementsFITS; not a pipeline module itself.
 //
 ////////////////////////////////////////////////////////////////////////////////
@@ -30,6 +30,7 @@
 #include "MFITSWriterL1a.h"
 
 // Standard libs:
+#include <algorithm>
 
 // MEGAlib libs:
 #include "MStripHit.h"
@@ -56,6 +57,7 @@ MFITSWriterL1a::MFITSWriterL1a()
 
   m_FITSFile = nullptr;
   m_Table = nullptr;
+  m_GTITable = nullptr;
   m_BatchStartRow = 1;
   m_BatchEventCount = 0;
   m_HasEvents = false;
@@ -79,14 +81,14 @@ MFITSWriterL1a::~MFITSWriterL1a()
 
 bool MFITSWriterL1a::Create(const MString& FileName)
 {
-  // Create the FITS file with an empty primary HDU and the GED_L1A extension.
+  // Create the FITS file with an empty primary HDU and the GCT_L1A extension.
   try {
     m_FITSFile = new FITS(string(FileName), RWmode::Write);
 
     // Primary header (Table 6.2d primary)
     PHDU& primary = m_FITSFile->pHDU();
     primary.addKey("TELESCOP", "COSI", "Telescope mission name");
-    primary.addKey("INSTRUME", "GED", "Instrument name");
+    primary.addKey("INSTRUME", "GCT", "Instrument name");
     primary.addKey("ORIGIN", "SSL", "Origin of the FITS file");
     primary.addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
 
@@ -101,7 +103,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     primary.addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start Date");
     primary.addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "Stop Date");
 
-    // GED_L1A binary table: 11 columns. P* = variable-length arrays (max 2080).
+    // GCT_L1A binary table: 11 columns. P* = variable-length arrays (max 2080).
     struct ColSpec { string name, format, unit, comment; };
     const std::vector<ColSpec> colsGedL1a = {
       {"TIME",        "1D",       "s",    "Mission Time in sec since 01 Jan 2025 00:00:00"},
@@ -127,7 +129,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
       colUnits.push_back(c.unit);
     }
 
-    m_Table = m_FITSFile->addTable("GED_L1A", 0, colNames, colFormats, colUnits);
+    m_Table = m_FITSFile->addTable("GCT_L1A", 0, colNames, colFormats, colUnits);
 
     {
       m_Table->makeThisCurrent();
@@ -146,9 +148,9 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     }
 
     // Extension header keywords (Table 6.2d)
-    m_Table->addKey("EXTNAME", "GED_L1A", "Name of this HDU");
+    m_Table->addKey("EXTNAME", "GCT_L1A", "Name of this HDU");
     m_Table->addKey("TELESCOP", "COSI", "Telescope mission name");
-    m_Table->addKey("INSTRUME", "GED", "Instrument name");
+    m_Table->addKey("INSTRUME", "GCT", "Instrument name");
     m_Table->addKey("DATAMODE", "SYNC", "Instrument datamode: synchronous or asynchronous");
     m_Table->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode: Scanning or Constant Zenith Angle");
     m_Table->addKey("OBSERVER", "John Tomsick", "Principal Investigator");
@@ -165,7 +167,7 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     m_Table->addKey("HDUCLAS2", "ALL", "hduclas2");
     m_Table->addKey("CREATOR", "Nuclearizer", "Software that create 1st the file");
     m_Table->addKey("PROCVER", "00.00.00.00", "Processing version");  // MM.XX.YY.NN; ICD reserves MM=00 for development/testing
-    m_Table->addKey("CALDBVER", "cs20230401", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
+    m_Table->addKey("CALDBVER", "cs20270101", "CALDB index version used");  // provisional value per ICD until first CALDB ingestion
     m_Table->addKey("SEQPNUM", 0, "Times the dataset has been processed");
     m_Table->addKey("ORIGIN", "SSL", "Origin of the FITS files");
 
@@ -173,6 +175,43 @@ bool MFITSWriterL1a::Create(const MString& FileName)
     m_Table->addKey("OBS_ID", "YYYYMMDD", "Observation ID");
     m_Table->addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start Date");
     m_Table->addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "Stop Date");
+
+    // GTI extension
+    std::vector<string> gtiNames = {"START", "STOP"};
+    std::vector<string> gtiFormats = {"1D", "1D"};
+    std::vector<string> gtiUnits = {"s", "s"};
+
+    m_GTITable = m_FITSFile->addTable("GTI", 0, gtiNames, gtiFormats, gtiUnits);
+
+    m_GTITable->addKey("EXTNAME", "GTI", "Binary table extension name");
+    m_GTITable->addKey("HDUCLASS", "OGIP", "Format conforms to OGIP/GSFC standards");
+    m_GTITable->addKey("HDUCLAS1", "GTI", "First class level");
+    m_GTITable->addKey("HDUCLAS2", "STANDARD", "Second class level");
+    m_GTITable->addKey("TELESCOP", "COSI", "Telescope (mission) name");
+    m_GTITable->addKey("INSTRUME", "GCT", "Instrument name");
+    m_GTITable->addKey("DATAMODE", "SYNC", "Instrument datamode: synchronous or asynchronous");
+    m_GTITable->addKey("OBSMODE", "SCANNING", "Spacecraft observing mode: Scanning, Constant Zenith Angle, Inertial, or Mixed");
+    m_GTITable->addKey("OBSERVER", "John Tomsick", "Principal Investigator");
+    m_GTITable->addKey("OBS_ID", "YYYYMMDD", "Observation ID"); //placeholder, this will be written in Close()
+    m_GTITable->addKey("OBJECT", "ALLSKY", "Object/Target name or ALLSKY");
+    m_GTITable->addKey("TIMESYS", "TT", "Reference Time System");
+    m_GTITable->addKey("MJDREFI", 60676, "MJD reference day 1 Jan 2025 00:00:00");
+    m_GTITable->addKey("MJDREFF", 8.007407407407E-04, "MJD reference (fraction of day)");
+    m_GTITable->addKey("TIMEREF", "LOCAL", "Reference Frame");
+    m_GTITable->addKey("TASSIGN", "SATELLITE", "Time assigned by clock");
+    m_GTITable->addKey("TIMEUNIT", "s", "Time unit for timing header keyword");
+    m_GTITable->addKey("TSTART", 0.0, "[s] Observation start since reference time"); //placeholder, this will be written in Close()
+    m_GTITable->addKey("TSTOP", 0.0, "[s] Observation stop since reference time"); //
+    m_GTITable->addKey("DATE-OBS", "yyyy-mm-ddThh:mm:ss", "Start date of observations"); //placeholder, this will be written in Close()
+    m_GTITable->addKey("DATE-END", "yyyy-mm-ddThh:mm:ss", "End date of observations"); //
+    m_GTITable->addKey("CLOCKAPP", false, "Clock correction applied ? (F/T)");
+    m_GTITable->addKey("ORIGIN", "SSL", "Origin of fits file");
+    m_GTITable->addKey("PROCVER", "00.00.00.00", "Processing script version number");
+    m_GTITable->addKey("CALDBVER", "cs20270101", "CALDB index version used");
+    m_GTITable->addKey("TLM2FITS", "TBD", "Telemetry converter FITS version"); // ICD 6.1: "Set as TBD value"
+    m_GTITable->addKey("CREATOR", "Nuclearizer", "Software creator of the file");
+    m_GTITable->addKey("DATE", string(dateBuffer), "File creation date");
+    // CHECKSUM and DATASUM are written in Close()
 
     m_BatchStartRow = 1;
     m_BatchEventCount = 0;
@@ -248,6 +287,15 @@ bool MFITSWriterL1a::FlushBatch()
   if (m_BatchEventCount == 0) return true;
   try {
     long firstRow = m_BatchStartRow;
+
+    // Growing a table rescans its variable-length columns. Reserve rows for
+    // many batches at once, and remove unused rows when the file is closed.
+    long lastRow = firstRow + m_BatchEventCount - 1;
+    if (lastRow > m_Table->rows()) {
+      m_Table->makeThisCurrent();
+      m_Table->insertRows(m_Table->rows(), std::max(10000L, lastRow - m_Table->rows()));
+    }
+    
     m_Table->column("TIME").write(m_BatchTIME, firstRow);
     m_Table->column("EVENTID").write(m_BatchEVENTID, firstRow);
     m_Table->column("EVENTTYPE").write(m_BatchEVENTTYPE, firstRow);
@@ -291,6 +339,16 @@ void MFITSWriterL1a::Close()
 {
   if (m_BatchEventCount > 0) FlushBatch();
 
+  if (m_Table != nullptr && m_Table->rows() >= m_BatchStartRow) {
+    try {
+      // Only the rows which received events belong in the finished file.
+      m_Table->makeThisCurrent();
+      m_Table->deleteRows(m_BatchStartRow, m_Table->rows() - m_BatchStartRow + 1);
+    } catch (const FitsException& e) {
+      if (g_Verbosity >= c_Error) cout << "MFITSWriterL1a: Trim rows error: " << e.message() << endl;
+    }
+  }
+
   if (m_HasEvents && m_Table != nullptr) {
     try {
       m_Table->addKey("TSTART", m_FirstEventTime_RTS, "[s] Observation start");
@@ -313,6 +371,15 @@ void MFITSWriterL1a::Close()
       strftime(obsIdBuf, sizeof(obsIdBuf), "%Y%m%d", gmtime(&startUnix));
       primary.addKey("OBS_ID", string(obsIdBuf), "Observation ID");
       m_Table->addKey("OBS_ID", string(obsIdBuf), "Observation ID");
+
+      if (m_GTITable != nullptr) {
+        m_GTITable->addKey("TSTART", m_FirstEventTime_RTS, "[s] Observation start since reference time");
+        m_GTITable->addKey("TSTOP", m_LastEventTime_RTS, "[s] Observation stop since reference time");
+        m_GTITable->addKey("DATE-OBS", string(startBuf), "Start date of observations");
+        m_GTITable->addKey("DATE-END", string(stopBuf), "End date of observations");
+        m_GTITable->addKey("OBS_ID", string(obsIdBuf), "Observation ID");
+      }
+
     } catch (const FitsException& e) {
       if (g_Verbosity >= c_Error) cout << "MFITSWriterL1a: Close keyword error: " << e.message() << endl;
     }
@@ -324,6 +391,9 @@ void MFITSWriterL1a::Close()
       if (m_Table != nullptr) {
         m_Table->writeChecksum();
       }
+      if (m_GTITable != nullptr) {
+        m_GTITable->writeChecksum();
+      }
     } catch (const FitsException& e) {
       if (g_Verbosity >= c_Error) cout << "MFITSWriterL1a: writeChecksum error: " << e.message() << endl;
     }
@@ -332,6 +402,7 @@ void MFITSWriterL1a::Close()
   delete m_FITSFile;   // CCfits flushes + closes on destruction
   m_FITSFile = nullptr;
   m_Table = nullptr;
+  m_GTITable = nullptr;
 }
 
 

@@ -27,6 +27,7 @@
 // MEGAlib libs:
 #include "MGlobal.h"
 #include "MString.h"
+#include "MVector.h"
 
 // Nuclearizer libs:
 #include "MModule.h"
@@ -77,10 +78,28 @@ class MModuleSaverMeasurementsFITS : public MModule
   //! Get the output file name
   MString GetFileName() const { return m_FileName; }
 
+  //! Set the SAA file name (write GTI)
+  void SetSAAFileName(const MString& SAAFileName) { m_SAAFileName = SAAFileName; }
+  //! Get the SAA file name
+  MString GetSAAFileName() const { return m_SAAFileName; }
+
+  //! Set the attitude file name (write L2 Galactic columns)
+  void SetAttitudeFileName(const MString& AttitudeFileName) { m_AttitudeFileName = AttitudeFileName; }
+  //! Get the attitude file name
+  MString GetAttitudeFileName() const { return m_AttitudeFileName; }
+
   // protected methods:
  protected:
   //! Create the FITS file and extensions
   bool CreateFITSFile(MString FileName);
+  //! Read the SAA intervals from the SAA file
+  bool ReadSAAFile();
+  //! Write the GTI rows
+  void WriteGTI();
+  //! Read the spacecraft axes from the attitude file
+  bool ReadAttitudeFile();
+  //! Return the attitude row whose START to STOP contains the time, -1 if there is none
+  int FindAttitudeRow(double Time) const;
   //! Flush current batch to FITS file
   bool FlushBatch();
   //! Configure predecessor requirements for the selected output level
@@ -100,6 +119,24 @@ class MModuleSaverMeasurementsFITS : public MModule
   //! Output file name
   MString m_FileName;
 
+  //! SAA file name (a CSV file)
+  MString m_SAAFileName;
+  //! One SAA interval, in mission seconds
+  struct SAAInterval {
+    double start;
+    double stop;
+  };
+  //! SAA intervals read from the SAA file, sorted by start
+  std::vector<SAAInterval> m_SAAIntervals;
+
+  //! Attitude file name
+  MString m_AttitudeFileName;
+  //! Attitude rows, sorted by START: START and STOP in mission seconds, spacecraft +X and +Z axes as Galactic unit vectors
+  std::vector<double> m_AttitudeStart;
+  std::vector<double> m_AttitudeStop;
+  std::vector<MVector> m_AttitudeXAxis;
+  std::vector<MVector> m_AttitudeZAxis;
+
   //! Output data level: 0 = L1a (raw hits), 1 = L1b (all events, with QUALITY_FLAG), 2 = L2 (screened, no QUALITY_FLAG)
   int m_OutputDataLevel;
 
@@ -113,7 +150,10 @@ class MModuleSaverMeasurementsFITS : public MModule
   PHDU* m_PrimaryHDU;
 
   //! Science data table extension
-  ExtHDU* m_ScienceTable;
+  Table* m_ScienceTable;
+
+  //! GTI table extension (2nd extension)
+  ExtHDU* m_GTITable;
 
   //! Total number of events written
   long m_TotalEventsWritten;
@@ -154,7 +194,7 @@ class MModuleSaverMeasurementsFITS : public MModule
   std::vector<std::valarray<float>> m_BatchRECOILDIR_ERR;// 3E
 
   //! Batch data storage for variable-length array columns (hit-level data)
-  std::vector<std::valarray<uint8_t>> m_BatchSEQHIT; //L1b PB(50), L2: 10B
+  std::vector<std::valarray<uint8_t>> m_BatchSEQHIT; // L1b only, PB(50)
   std::vector<std::valarray<float>> m_BatchX;
   std::vector<std::valarray<float>> m_BatchY;
   std::vector<std::valarray<float>> m_BatchZ;
@@ -163,6 +203,17 @@ class MModuleSaverMeasurementsFITS : public MModule
   std::vector<std::valarray<float>> m_BatchZ_ERR;
   std::vector<std::valarray<float>> m_BatchENERGY;
   std::vector<std::valarray<float>> m_BatchENERGY_ERR;
+
+  //! Batch data storage for the L2-only columns
+  std::vector<float> m_BatchTOTAL_ENERGY;
+  std::vector<float> m_BatchPHI;
+  std::vector<float> m_BatchPSI_GAL;
+  std::vector<float> m_BatchCHI_GAL;
+  std::vector<std::valarray<float>> m_BatchPSICHI_GAL_CART; // 3E
+  std::vector<float> m_BatchPSI_SC;
+  std::vector<float> m_BatchCHI_SC;
+  std::vector<std::valarray<float>> m_BatchPSICHI_SC_CART; // 3E
+  std::vector<float> m_BatchFIRST_DISTANCE;
 
 
 #ifdef ___CLING___

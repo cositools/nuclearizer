@@ -11,6 +11,8 @@
 
 // Standard libs:
 #include <algorithm>
+#include <cmath>
+#include <fstream>
 #include <iostream>
 #include <dlfcn.h>
 #include <functional>
@@ -33,6 +35,8 @@ using namespace std;
 #include "MFile.h"
 #include "MTime.h"
 #include "MPhotoEvent.h"
+#include "MComptonEvent.h"
+#include "MPhysicalEventHit.h"
 
 // Nuclearizer:
 #include "MAssembly.h"
@@ -68,6 +72,10 @@ class UTNModuleSaverMeasurementsFITS : public MUnitTest
   bool TestL1b();
   //! Test the L2 mode
   bool TestL2();
+  //! Test the GTI written from the SAA file
+  bool TestGTI();
+  //! Test the L2 Galactic columns from the attitude file
+  bool TestGalactic();
   //! Test writing more events than one batch
   bool TestBatches();
   //! Test writing the same file twice
@@ -76,19 +84,19 @@ class UTNModuleSaverMeasurementsFITS : public MUnitTest
   //! Create an event with NHits hits of energy 100 + 10*h keV
   MReadOutAssembly* CreateEvent(unsigned long ID, double TimeRTS, unsigned int NHits);
   //! Write the events with a saver of the given level, return the file name
-  MString WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events);
+  MString WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events, const MString& SAAFileName = "");
   //! Read a numeric column (all rows) via cfitsio; returns false on error
-  bool ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows);
+  bool ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows, int HDU = 1);
   //! Return the shape of a read column as its row lengths separated by spaces, e.g. "2 1 3 1"
   MString ColumnShape(const vector<vector<double>>& Rows) const;
   //! Read a string column (all rows) via cfitsio; returns false on error
   bool ReadStringColumn(const MString& FileName, const MString& Column, vector<string>& Rows);
-  //! Return the number of rows of the first extension, -1 on error
-  long CountRows(const MString& FileName);
-  //! Return true if the first extension has the given column
-  bool HasColumn(const MString& FileName, const MString& Column);
-  //! Read a string keyword of the first extension
-  MString ReadKey(const MString& FileName, const MString& Key);
+  //! Return the number of rows of the extension HDU, -1 on error
+  long CountRows(const MString& FileName, int HDU = 1);
+  //! Return true if the extension HDU has the given column
+  bool HasColumn(const MString& FileName, const MString& Column, int HDU = 1);
+  //! Read a string keyword of the extension HDU
+  MString ReadKey(const MString& FileName, const MString& Key, int HDU = 1);
   //! Read a double keyword of the first extension, returns g_DoubleNotDefined on error
   double ReadDoubleKey(const MString& FileName, const MString& Key);
   //! Run a function in a child process; returns true if the child exited normally with the function returning true
@@ -109,6 +117,8 @@ bool UTNModuleSaverMeasurementsFITS::Run()
   Passed = TestL1a() && Passed;
   Passed = TestL1b() && Passed;
   Passed = TestL2() && Passed;
+  Passed = TestGTI() && Passed;
+  Passed = TestGalactic() && Passed;
   Passed = TestBatches() && Passed;
   Passed = TestRewrite() && Passed;
 
@@ -150,11 +160,12 @@ MReadOutAssembly* UTNModuleSaverMeasurementsFITS::CreateEvent(unsigned long ID, 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNModuleSaverMeasurementsFITS::WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events)
+MString UTNModuleSaverMeasurementsFITS::WriteEvents(const MString& Name, int Level, vector<MReadOutAssembly*>& Events, const MString& SAAFileName)
 {
   MString FileName = GetTemporaryFileName(Name);
   MModuleSaverMeasurementsFITS S("XmlTagUTNSaverFITS", Level, "UTN FITS saver");
   S.SetFileName(FileName);
+  S.SetSAAFileName(SAAFileName);
   int OldVerbosity = g_Verbosity;
   g_Verbosity = c_Quiet;
   if (S.Initialize() == true) {
@@ -169,7 +180,7 @@ MString UTNModuleSaverMeasurementsFITS::WriteEvents(const MString& Name, int Lev
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNModuleSaverMeasurementsFITS::ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows)
+bool UTNModuleSaverMeasurementsFITS::ReadNumericColumn(const MString& FileName, const MString& Column, vector<vector<double>>& Rows, int HDU)
 {
   // The cfitsio functions are resolved at run time since the test executable is not linked against cfitsio directly
   Rows.clear();
@@ -179,7 +190,7 @@ bool UTNModuleSaverMeasurementsFITS::ReadNumericColumn(const MString& FileName, 
 
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
-    CCfits::ExtHDU& T = F.extension(1);
+    CCfits::ExtHDU& T = F.extension(HDU);
     T.makeThisCurrent();
     CCfits::Column& C = T.column(Column.GetString());
     int Index = C.index();
@@ -261,11 +272,11 @@ bool UTNModuleSaverMeasurementsFITS::ReadStringColumn(const MString& FileName, c
 ////////////////////////////////////////////////////////////////////////////////
 
 
-long UTNModuleSaverMeasurementsFITS::CountRows(const MString& FileName)
+long UTNModuleSaverMeasurementsFITS::CountRows(const MString& FileName, int HDU)
 {
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
-    return F.extension(1).rows();
+    return F.extension(HDU).rows();
   } catch (const CCfits::FitsException&) {
     return -1;
   }
@@ -275,11 +286,11 @@ long UTNModuleSaverMeasurementsFITS::CountRows(const MString& FileName)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNModuleSaverMeasurementsFITS::HasColumn(const MString& FileName, const MString& Column)
+bool UTNModuleSaverMeasurementsFITS::HasColumn(const MString& FileName, const MString& Column, int HDU)
 {
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
-    const CCfits::ColMap& Columns = F.extension(1).column();
+    const CCfits::ColMap& Columns = F.extension(HDU).column();
     return Columns.find(Column.GetString()) != Columns.end();
   } catch (const CCfits::FitsException&) {
     return false;
@@ -290,12 +301,12 @@ bool UTNModuleSaverMeasurementsFITS::HasColumn(const MString& FileName, const MS
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MString UTNModuleSaverMeasurementsFITS::ReadKey(const MString& FileName, const MString& Key)
+MString UTNModuleSaverMeasurementsFITS::ReadKey(const MString& FileName, const MString& Key, int HDU)
 {
   try {
     CCfits::FITS F(FileName.GetString(), CCfits::Read, false);
     string Value;
-    F.extension(1).readKey(Key.GetString(), Value);
+    F.extension(HDU).readKey(Key.GetString(), Value);
     return MString(Value);
   } catch (const CCfits::FitsException&) {
     return MString("");
@@ -399,11 +410,15 @@ bool UTNModuleSaverMeasurementsFITS::TestConfiguration()
 
   MModuleSaverMeasurementsFITS Writer;
   Writer.SetFileName("/data/out.fits");
+  Writer.SetSAAFileName("/data/saa.csv");
+  Writer.SetAttitudeFileName("/data/att.fits");
   Passed = Evaluate("SetFileName/GetFileName", "/data/out.fits", "GetFileName returns the set name", Writer.GetFileName(), MString("/data/out.fits")) && Passed;
   MXmlNode* Node = Writer.CreateXmlConfiguration();
   MModuleSaverMeasurementsFITS Reader;
   Passed = EvaluateTrue("ReadXmlConfiguration()", "file name", "ReadXmlConfiguration returns true", Reader.ReadXmlConfiguration(Node)) && Passed;
   Passed = Evaluate("ReadXmlConfiguration()", "file name", "The file name survives", Reader.GetFileName(), MString("/data/out.fits")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "SAA file name", "The SAA file name survives", Reader.GetSAAFileName(), MString("/data/saa.csv")) && Passed;
+  Passed = Evaluate("ReadXmlConfiguration()", "attitude file name", "The attitude file name survives", Reader.GetAttitudeFileName(), MString("/data/att.fits")) && Passed;
   delete Node;
 
   return Passed;
@@ -427,11 +442,30 @@ bool UTNModuleSaverMeasurementsFITS::TestInitializeErrors()
   MModuleSaverMeasurementsFITS BadDirL1a("XmlTagSaverMeasurementsFITSL1a", 0, "L1a saver");
   BadDirL1a.SetFileName(GetTemporaryFileName("nodir") + "/out.fits");
   bool BadDirL1aResult = BadDirL1a.Initialize();
+  MModuleSaverMeasurementsFITS MissingSAA;
+  MissingSAA.SetFileName(GetTemporaryFileName("missing_saa.fits"));
+  MissingSAA.SetSAAFileName(GetTemporaryFileName("does_not_exist.csv"));
+  bool MissingSAAResult = MissingSAA.Initialize();
+  MString BadSAAFileName = GetTemporaryFileName("bad_saa.csv");
+  ofstream BadSAAFile(BadSAAFileName.GetString());
+  BadSAAFile<<"start,stop\n120;110\n";
+  BadSAAFile.close();
+  MModuleSaverMeasurementsFITS BadSAA;
+  BadSAA.SetFileName(GetTemporaryFileName("bad_saa.fits"));
+  BadSAA.SetSAAFileName(BadSAAFileName);
+  bool BadSAAResult = BadSAA.Initialize();
+  MModuleSaverMeasurementsFITS MissingAttitude("XmlTagUTNSaverFITS", 2, "UTN FITS saver");
+  MissingAttitude.SetFileName(GetTemporaryFileName("missing_attitude.fits"));
+  MissingAttitude.SetAttitudeFileName(GetTemporaryFileName("does_not_exist_att.fits"));
+  bool MissingAttitudeResult = MissingAttitude.Initialize();
   g_Verbosity = OldVerbosity;
 
   Passed = EvaluateFalse("Initialize()", "no file name", "Initialize returns false", NoNameResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "non-existing directory (L1b)", "Initialize returns false", BadDirResult) && Passed;
   Passed = EvaluateFalse("Initialize()", "non-existing directory (L1a)", "Initialize returns false", BadDirL1aResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing SAA file", "Initialize returns false", MissingSAAResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "bad line in the SAA file", "Initialize returns false", BadSAAResult) && Passed;
+  Passed = EvaluateFalse("Initialize()", "missing attitude file", "Initialize returns false", MissingAttitudeResult) && Passed;
 
   return Passed;
 }
@@ -449,7 +483,7 @@ bool UTNModuleSaverMeasurementsFITS::TestL1a()
   Passed = EvaluateTrue("AnalyzeEvent()", "L1a", "The c_EventSaver analysis progress is set", Events[0]->HasAnalysisProgress(MAssembly::c_EventSaver)) && Passed;
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "L1a", "The extension is GED_L1A", ReadKey(File, "EXTNAME"), MString("GED_L1A")) && Passed;
+  Passed = Evaluate("Finalize()", "L1a", "The extension is GCT_L1A", ReadKey(File, "EXTNAME"), MString("GCT_L1A")) && Passed;
   Passed = Evaluate("Finalize()", "L1a", "Two rows are written", CountRows(File), 2L) && Passed;
 
   MModuleLoaderMeasurementsFITS L;
@@ -495,10 +529,15 @@ bool UTNModuleSaverMeasurementsFITS::TestL1b()
   MString File = WriteEvents("l1b.fits", 1, Events);
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "L1b", "The extension is GED_L1B", ReadKey(File, "EXTNAME"), MString("GED_L1B")) && Passed;
+  Passed = Evaluate("Finalize()", "L1b", "The extension is GCT_L1B", ReadKey(File, "EXTNAME"), MString("GCT_L1B")) && Passed;
   Passed = Evaluate("Finalize()", "L1b", "Four rows are written", CountRows(File), 4L) && Passed;
   Passed = EvaluateTrue("Finalize()", "L1b", "The L1b-only column VETO exists", HasColumn(File, "VETO")) && Passed;
   Passed = EvaluateTrue("Finalize()", "L1b", "The L1b-only column QUALITY_FLAG exists", HasColumn(File, "QUALITY_FLAG")) && Passed;
+
+  // Check there is a GTI extension
+  Passed = Evaluate("Finalize()", "L1b GTI", "The 2nd extension is GTI", ReadKey(File, "EXTNAME", 2), MString("GTI")) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L1b GTI", "There is a START column", HasColumn(File, "START", 2)) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L1b GTI", "There is a STOP column", HasColumn(File, "STOP", 2)) && Passed;
   Passed = EvaluateNear("Finalize()", "L1b", "TSTART is the first event time", ReadDoubleKey(File, "TSTART"), 86400.0, 1e-3) && Passed;
 
   vector<vector<double>> Time, NumHit, Energy, EnergyErr, X, Veto, Class, SeqHit;
@@ -570,19 +609,46 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
 {
   bool Passed = true;
 
-  MReadOutAssembly* E1 = CreateEvent(1, 100.0, 2);
+  // A Compton event built from the event's hits
+  auto MakeCompton = [](MReadOutAssembly* E, MComptonEvent& C) {
+    vector<MPhysicalEventHit> Hits;
+    for (unsigned int h = 0; h < E->GetNHits(); ++h) {
+      MPhysicalEventHit PH;
+      PH.Set(E->GetHit(h)->GetPosition(), E->GetHit(h)->GetPositionResolution(), E->GetHit(h)->GetEnergy(), E->GetHit(h)->GetEnergyResolution(), MTime(0), MTime(0));
+      Hits.push_back(PH);
+    }
+    C.Assimilate(Hits);
+    E->SetPhysicalEvent(&C);
+  };
+
+  // Event 1: good Compton event with 3 hits (100, 110, 120 keV)
+  MReadOutAssembly* E1 = CreateEvent(1, 100.0, 3);
+  MComptonEvent C1; MakeCompton(E1, C1);
+  // Event 2: bad event with 1 hit
   MReadOutAssembly* E2 = CreateEvent(2, 101.0, 1);
   E2->SetStripPairingError("bad pairing");
+  // Event 3: good Compton event with 10 hits
   MReadOutAssembly* E3 = CreateEvent(3, 102.0, 10);
-  vector<MReadOutAssembly*> Events = { E1, E2, E3 };
+  MComptonEvent C3; MakeCompton(E3, C3);
+  // Event 4: not a Compton event
+  MReadOutAssembly* E4 = CreateEvent(4, 103.0, 3);
+
+  vector<MReadOutAssembly*> Events = { E1, E2, E3, E4 };
   MString File = WriteEvents("l2.fits", 2, Events);
   Passed = EvaluateTrue("AnalyzeEvent()", "L2 bad event", "Skipped events still get the c_EventSaver analysis progress", E2->HasAnalysisProgress(MAssembly::c_EventSaver)) && Passed;
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "L2", "The extension is GED_L2", ReadKey(File, "EXTNAME"), MString("GED_L2")) && Passed;
-  Passed = Evaluate("Finalize()", "L2", "Bad events are screened out: two rows", CountRows(File), 2L) && Passed;
+  Passed = Evaluate("Finalize()", "L2", "The extension is GCT_L2", ReadKey(File, "EXTNAME"), MString("GCT_L2")) && Passed;
+  Passed = Evaluate("Finalize()", "L2", "Only the good Compton events 1 and 3 are written: two rows", CountRows(File), 2L) && Passed;
+  Passed = EvaluateNear("Finalize()", "L2", "The EVENTCLASS keyword is 0 (only Compton events)", ReadDoubleKey(File, "EVENTCLASS"), 0.0, 1e-12) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no VETO column", HasColumn(File, "VETO")) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no QUALITY_FLAG column", HasColumn(File, "QUALITY_FLAG")) && Passed;
+  Passed = EvaluateFalse("Finalize()", "L2", "There is no EVENTCLASS column", HasColumn(File, "EVENTCLASS")) && Passed;
+  Passed = EvaluateFalse("Finalize()", "L2", "There is no SEQHIT column", HasColumn(File, "SEQHIT")) && Passed;
+  // Check there is a GTI extension
+  Passed = Evaluate("Finalize()", "L2 GTI", "The 2nd extension is GTI", ReadKey(File, "EXTNAME", 2), MString("GTI")) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L2 GTI", "There is a START column", HasColumn(File, "START", 2)) && Passed;
+  Passed = EvaluateTrue("Finalize()", "L2 GTI", "There is a STOP column", HasColumn(File, "STOP", 2)) && Passed;
 
   vector<vector<double>> ID, Energy;
   Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The EVENTID column can be read", ReadNumericColumn(File, "EVENTID", ID)) && Passed;
@@ -597,6 +663,38 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
   if (ColumnShape(Energy) == "10 10") {
     Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "The second hit energy is written", Energy[0][1], 110.0, 1e-4) && Passed;
     Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "Unused entries are zero-padded", Energy[0][5], 0.0, 1e-12) && Passed;
+  }
+
+  // Check the L2-only columns exist
+  vector<MString> L2Only = { "TOTAL_ENERGY", "PHI", "PSI_GAL", "CHI_GAL", "PSICHI_GAL_CART", "PSI_SC", "CHI_SC", "PSICHI_SC_CART", "FIRST_DISTANCE" };
+  for (MString Name : L2Only) {
+    Passed = EvaluateTrue("Finalize()", "L2", MString("There is a ") + Name + MString(" column"), HasColumn(File, Name)) && Passed;
+  }
+
+  // Without an attitude file the Galactic columns are NaN
+  vector<vector<double>> PsiGalactic;
+  if (ReadNumericColumn(File, "PSI_GAL", PsiGalactic) == true && PsiGalactic.size() == 2) {
+    Passed = EvaluateTrue("AnalyzeEvent()", "L2 no attitude", "PSI_GAL is NaN", std::isnan(PsiGalactic[0][0])) && Passed;
+  }
+
+  // Test L2 columns (TotalEnergy, Distance, Psi, Chi, Cart, Phi)
+  MVector SecondToFirst = MVector(0.0, 0.0, 0.0) - MVector(0.5, -0.25, 0.1);
+  MVector Direction = SecondToFirst.Unit();
+  vector<vector<double>> TotalEnergy, Distance, Psi, Chi, Cart, Phi;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The TOTAL_ENERGY column can be read", ReadNumericColumn(File, "TOTAL_ENERGY", TotalEnergy)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The FIRST_DISTANCE column can be read", ReadNumericColumn(File, "FIRST_DISTANCE", Distance)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The PSI_SC column can be read", ReadNumericColumn(File, "PSI_SC", Psi)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The CHI_SC column can be read", ReadNumericColumn(File, "CHI_SC", Chi)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The PSICHI_SC_CART column can be read", ReadNumericColumn(File, "PSICHI_SC_CART", Cart)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2", "The PHI column can be read", ReadNumericColumn(File, "PHI", Phi)) && Passed;
+  if (TotalEnergy.size() == 2 && Distance.size() == 2 && Psi.size() == 2 && Chi.size() == 2 && ColumnShape(Cart) == "3 3" && Phi.size() == 2) {
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "TOTAL_ENERGY is the sum of the hit energies", TotalEnergy[0][0], 330.0, 1e-3) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "FIRST_DISTANCE is the distance between hits 1 and 2", Distance[0][0], SecondToFirst.Mag(), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSI_SC is the latitude of the direction", Psi[0][0], asin(Direction.Z()), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "CHI_SC is the azimuth of the direction", Chi[0][0], atan2(Direction.Y(), Direction.X()), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSICHI_SC_CART x is the direction x", Cart[0][0], Direction.X(), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSICHI_SC_CART y is the direction y", Cart[0][1], Direction.Y(), 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L2 event 1", "PSICHI_SC_CART z is the direction z", Cart[0][2], Direction.Z(), 1e-5) && Passed;
   }
 
   // More than 10 hits do not fit into the fixed-length L2 arrays: this must not corrupt memory
@@ -617,7 +715,115 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
     }
     return true;
   });
-  Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "L2 event with 40 hits", "An event with more than 10 hits is handled without crashing and NUMHIT fits the 10-element arrays", NoCrash)) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "L2 event with 40 hits", "An event with more than 10 hits is skipped without crashing", NoCrash) && Passed;
+
+  return Passed;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool UTNModuleSaverMeasurementsFITS::TestGTI()
+{
+  bool Passed = true;
+
+  // Make a SAA file
+  MString SAAFileName = GetTemporaryFileName("saa.csv");
+  ofstream SAAFile(SAAFileName.GetString());
+  SAAFile<<"start,stop\n150,160\n50,60\n110,120\n300,400\n";
+  SAAFile.close();
+
+  // Create events from 100 s to 200 s
+  vector<MReadOutAssembly*> Events = { CreateEvent(1, 100.0, 1), CreateEvent(2, 125.0, 1), CreateEvent(3, 200.0, 1) };
+  MString File = WriteEvents("gti.fits", 1, Events, SAAFileName);
+  for (MReadOutAssembly* E : Events) delete E;
+
+  vector<vector<double>> Start, Stop;
+  Passed = Evaluate("Finalize()", "GTI", "The GTI has three rows", CountRows(File, 2), 3L) && Passed;
+  Passed = EvaluateTrue("Finalize()", "GTI", "The START column can be read", ReadNumericColumn(File, "START", Start, 2)) && Passed;
+  Passed = EvaluateTrue("Finalize()", "GTI", "The STOP column can be read", ReadNumericColumn(File, "STOP", Stop, 2)) && Passed;
+  if (Start.size() == 3 && Stop.size() == 3) {
+    Passed = EvaluateNear("Finalize()", "GTI row 1", "START is the first event", Start[0][0], 100.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 1", "STOP is the start of the SAA", Stop[0][0], 110.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 2", "START is the stop of the SAA", Start[1][0], 120.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 2", "STOP is the start of the next SAA", Stop[1][0], 150.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 3", "START is the stop of the next SAA", Start[2][0], 160.0, 1e-9) && Passed;
+    Passed = EvaluateNear("Finalize()", "GTI row 3", "STOP is the last event", Stop[2][0], 200.0, 1e-9) && Passed;
+  }
+
+  return Passed;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+
+bool UTNModuleSaverMeasurementsFITS::TestGalactic()
+{
+  bool Passed = true;
+
+  // Attitude file with two 1 s rows:
+  // 100-101s: the spacecraft axes are the J2000 axes
+  MString AttitudeFileName = GetTemporaryFileName("attitude.fits");
+  {
+    CCfits::FITS F(AttitudeFileName.GetString(), CCfits::Write);
+    vector<string> Names = { "START", "STOP", "RA_SCX", "DEC_SCX", "RA_SCZ", "DEC_SCZ" };
+    vector<string> Formats = { "1D", "1D", "1E", "1E", "1E", "1E" };
+    vector<string> Units = { "s", "s", "deg", "deg", "deg", "deg" };
+    CCfits::Table* T = F.addTable("SC_DATA", 2, Names, Formats, Units);
+    T->column("START").write(vector<double>{ 100.0, 101.0 }, 1);
+    T->column("STOP").write(vector<double>{ 101.0, 102.0 }, 1);
+    T->column("RA_SCX").write(vector<double>{ 0.0, 90.0 }, 1);
+    T->column("DEC_SCX").write(vector<double>{ 0.0, 0.0 }, 1);
+    T->column("RA_SCZ").write(vector<double>{ 0.0, 0.0 }, 1);
+    T->column("DEC_SCZ").write(vector<double>{ 90.0, 90.0 }, 1);
+  }
+
+  // Three Compton events with the same hits
+  vector<MReadOutAssembly*> Events = { CreateEvent(1, 100.5, 3), CreateEvent(2, 101.5, 3), CreateEvent(3, 105.0, 3) };
+  vector<MComptonEvent> Comptons(Events.size());
+  for (unsigned int e = 0; e < Events.size(); ++e) {
+    vector<MPhysicalEventHit> Hits;
+    for (unsigned int h = 0; h < Events[e]->GetNHits(); ++h) {
+      MPhysicalEventHit PH;
+      PH.Set(Events[e]->GetHit(h)->GetPosition(), Events[e]->GetHit(h)->GetPositionResolution(), Events[e]->GetHit(h)->GetEnergy(), Events[e]->GetHit(h)->GetEnergyResolution(), MTime(0), MTime(0));
+      Hits.push_back(PH);
+    }
+    Comptons[e].Assimilate(Hits);
+    Events[e]->SetPhysicalEvent(&Comptons[e]);
+  }
+
+  MString File = GetTemporaryFileName("galactic.fits");
+  MModuleSaverMeasurementsFITS S("XmlTagUTNSaverFITS", 2, "UTN FITS saver");
+  S.SetFileName(File);
+  S.SetAttitudeFileName(AttitudeFileName);
+  int OldVerbosity = g_Verbosity;
+  g_Verbosity = c_Quiet;
+  bool Initialized = S.Initialize();
+  if (Initialized == true) {
+    for (MReadOutAssembly* E : Events) S.AnalyzeEvent(E);
+    S.Finalize();
+  }
+  g_Verbosity = OldVerbosity;
+  for (MReadOutAssembly* E : Events) delete E;
+  Passed = EvaluateTrue("Initialize()", "Galactic", "Initialize reads the attitude file", Initialized) && Passed;
+
+  // Expected values are from astropy (FK5 J2000 to Galactic) for the same direction
+  vector<vector<double>> Psi, Chi, Cart;
+  bool Read = ReadNumericColumn(File, "PSI_GAL", Psi) && ReadNumericColumn(File, "CHI_GAL", Chi) && ReadNumericColumn(File, "PSICHI_GAL_CART", Cart);
+  Passed = EvaluateTrue("AnalyzeEvent()", "Galactic", "The Galactic columns can be read", Read) && Passed;
+  if (Read == true && Psi.size() == 3) {
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSI_GAL is the Galactic latitude b", Psi[0][0], 0.639065, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "CHI_GAL is the Galactic longitude l", Chi[0][0], 4.394347, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSICHI_GAL_CART x", Cart[0][0], -0.250995, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSICHI_GAL_CART y", Cart[0][1], -0.762401, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 1", "PSICHI_GAL_CART z", Cart[0][2], 0.596445, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 2", "PSI_GAL with the turned spacecraft", Psi[1][0], 0.496181, 1e-5) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "Galactic row 2", "CHI_GAL with the turned spacecraft", Chi[1][0], 0.048455, 1e-5) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "Galactic no attitude", "PSI_GAL is NaN", std::isnan(Psi[2][0])) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "Galactic no attitude", "CHI_GAL is NaN", std::isnan(Chi[2][0])) && Passed;
+  }
 
   return Passed;
 }
@@ -631,25 +837,27 @@ bool UTNModuleSaverMeasurementsFITS::TestBatches()
   bool Passed = true;
 
   vector<MReadOutAssembly*> Events;
-  for (unsigned long e = 1; e <= 230; ++e) Events.push_back(CreateEvent(e, 10.0 + e, 1 + e % 4));
+  for (unsigned long e = 1; e <= 10005; ++e) Events.push_back(CreateEvent(e, 10.0 + e, 1 + e % 4));
   MString File = WriteEvents("batches.fits", 1, Events);
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "230 events", "230 rows are written", CountRows(File), 230L) && Passed;
+  // The reserved rows should go to the events table, and not the GTI
+  Passed = Evaluate("Finalize()", "10005 events", "10005 rows are written", CountRows(File), 10005L) && Passed;
+  Passed = Evaluate("Finalize()", "10005 events", "The GTI has no rows", CountRows(File, 2), 0L) && Passed;
   vector<vector<double>> ID;
   bool ReadID = ReadNumericColumn(File, "EVENTID", ID);
-  Passed = EvaluateTrue("AnalyzeEvent()", "230 events", "The EVENTID column can be read", ReadID) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "10005 events", "The EVENTID column can be read", ReadID) && Passed;
   MString Scalar;
-  for (unsigned int i = 0; i < 230; ++i) Scalar += (i == 0) ? "1" : " 1";
-  Passed = Evaluate("AnalyzeEvent()", "230 events", "EVENTID has 230 rows with one element each", ColumnShape(ID), Scalar) && Passed;
+  for (unsigned int i = 0; i < 10005; ++i) Scalar += (i == 0) ? "1" : " 1";
+  Passed = Evaluate("AnalyzeEvent()", "10005 events", "EVENTID has 10005 rows with one element each", ColumnShape(ID), Scalar) && Passed;
   if (ColumnShape(ID) == Scalar) {
     bool InOrder = true;
     for (unsigned int i = 0; i < ID.size(); ++i) {
       if (ID[i][0] != i + 1) InOrder = false;
     }
-    Passed = EvaluateTrue("AnalyzeEvent()", "230 events", "The event IDs are in order across batches", InOrder) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "10005 events", "The event IDs are in order across batches", InOrder) && Passed;
   }
-  Passed = EvaluateNear("Finalize()", "230 events", "TSTOP is the last event time", ReadDoubleKey(File, "TSTOP"), 240.0, 1e-6) && Passed;
+  Passed = EvaluateNear("Finalize()", "10005 events", "TSTOP is the last event time", ReadDoubleKey(File, "TSTOP"), 10015.0, 1e-6) && Passed;
 
   return Passed;
 }
