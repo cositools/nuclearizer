@@ -213,7 +213,7 @@ bool MSubModuleDEEIntake::AnalyzeEvent(MReadOutAssembly* Event)
 
       if (Tokens.size() != 3) {
         if (g_Verbosity >= c_Error)
-          cout << "ERROR: Unexpected detector name format for the Shield"
+          cout << "ERROR: Unexpected detector name format for the ACS"
                << DetectorName << endl;
         return false;
       }
@@ -223,7 +223,7 @@ bool MSubModuleDEEIntake::AnalyzeEvent(MReadOutAssembly* Event)
 
       MVector Voxel_ID;
 
-      // The DEE crystal hit is a voxel-level hit, since the shield energy correction depends on the voxel:
+      // The DEE crystal hit is a voxel-level hit, since the ACS energy correction depends on the voxel:
       // detector ID and crystal ID of the read-out element are set here, the voxel IDs below
       MDEECrystalHit CHit;
       CHit.m_ROE.SetDetectorID(DetectorID);

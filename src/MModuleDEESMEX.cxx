@@ -79,7 +79,7 @@ MModuleDEESMEX::MModuleDEESMEX() : MModule()
   
   // Default to adding noise to the simulated energies
   m_ApplyResolutionCalibration = true;
-  m_EnableShieldVeto = true;
+  m_EnableACSVeto = true;
   m_EnableGuardRingVeto = true;
 
   // Default to adding noise to the simulated timing values
@@ -172,7 +172,7 @@ bool MModuleDEESMEX::AnalyzeEvent(MReadOutAssembly* Event)
   m_ACSEnergyCorrection.AnalyzeEvent(Event);
 
 
-  // Step (5): Handle the shield readout: Energy to ADCs and thresholds
+  // Step (5): Handle the ACS readout: Energy to ADCs and thresholds
   m_ACSReadout.Clear();
   m_ACSReadout.AnalyzeEvent(Event);
 
@@ -181,8 +181,8 @@ bool MModuleDEESMEX::AnalyzeEvent(MReadOutAssembly* Event)
   // Let the ACS module accept coincident hits and reject hits on busy panels.
   m_ACSTrigger.Clear();
   m_ACSTrigger.AnalyzeEvent(Event);
-  if (m_EnableShieldVeto == true && m_ACSTrigger.HasACSVeto() == true) {
-    Event->SetShieldVeto(true);
+  if (m_EnableACSVeto == true && m_ACSTrigger.HasACSVeto() == true) {
+    Event->SetACSVeto(true);
     m_StripTrigger.ApplyFastClearDeadtime(m_ACSTrigger.GetACSVetoTime());
 
     // Clean up
@@ -318,9 +318,11 @@ bool MModuleDEESMEX::ReadXmlConfiguration(MXmlNode* Node)
   if (ResolutionCalibrationNode != nullptr) {
     m_ApplyResolutionCalibration  = ResolutionCalibrationNode->GetValueAsBoolean();
   }
-  MXmlNode* EnableShieldVetoNode = Node->GetNode("EnableShieldVeto");
-  if (EnableShieldVetoNode != nullptr) {
-    m_EnableShieldVeto = EnableShieldVetoNode->GetValueAsBoolean();
+  MXmlNode* EnableACSVetoNode = Node->GetNode("EnableACSVeto");
+  // Keep configurations saved with the previous option name readable.
+  if (EnableACSVetoNode == nullptr) EnableACSVetoNode = Node->GetNode("EnableShieldVeto");
+  if (EnableACSVetoNode != nullptr) {
+    m_EnableACSVeto = EnableACSVetoNode->GetValueAsBoolean();
   }
   MXmlNode* EnableGuardRingVetoNode = Node->GetNode("EnableGuardRingVeto");
   if (EnableGuardRingVetoNode != nullptr) {
@@ -366,8 +368,8 @@ MXmlNode* MModuleDEESMEX::CreateXmlConfiguration()
 
   // Add noise button for energies
   new MXmlNode(Node, "ApplyResolutionCalibration", m_ApplyResolutionCalibration);
-  // Add shield veto effects button
-  new MXmlNode(Node, "EnableShieldVeto", m_EnableShieldVeto);
+  // Add ACS veto effects button
+  new MXmlNode(Node, "EnableACSVeto", m_EnableACSVeto);
   // Add guard ring veto effects button
   new MXmlNode(Node, "EnableGuardRingVeto", m_EnableGuardRingVeto);
 

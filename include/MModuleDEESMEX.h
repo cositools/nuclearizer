@@ -186,10 +186,10 @@ class MModuleDEESMEX : public MModule
   void SetApplyResolutionCalibration(bool ApplyResolutionCalibration) {
     m_ApplyResolutionCalibration = ApplyResolutionCalibration;
   }
-  //! Enable or disable shield veto effects
-  bool GetEnableShieldVeto() const { return m_EnableShieldVeto; }
-  void SetEnableShieldVeto(bool EnableShieldVeto) {
-    m_EnableShieldVeto = EnableShieldVeto;
+  //! Enable or disable ACS veto effects
+  bool GetEnableACSVeto() const { return m_EnableACSVeto; }
+  void SetEnableACSVeto(bool EnableACSVeto) {
+    m_EnableACSVeto = EnableACSVeto;
   }
   //! Enable or disable guard ring veto effects
   bool GetEnableGuardRingVeto() const { return m_EnableGuardRingVeto; }
@@ -255,8 +255,8 @@ class MModuleDEESMEX : public MModule
 
   //! Option to add noise to the strip energies
   bool m_ApplyResolutionCalibration; 
-  //! Option to enable shield veto effects
-  bool m_EnableShieldVeto;
+  //! Option to enable ACS veto effects
+  bool m_EnableACSVeto;
   //! Option to enable guard ring veto effects
   bool m_EnableGuardRingVeto;
 

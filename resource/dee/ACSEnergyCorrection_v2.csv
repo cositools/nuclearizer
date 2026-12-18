@@ -1,9 +1,9 @@
-#  For each voxel of the shield crystal, the deposited energy is corrected generating 
+#  For each voxel of the ACS crystal, the deposited energy is corrected generating
 #  a random energy correction following a gaussian distribution. 
 #  The energy centroid and the fwhm can be computed from the parameters below (Ciabattoni et al. 2025)
 #
 #
-# shield_ID crystal_ID voxel_X voxel_Y voxel_Z x[mm] y[mm] m q a b c
+# ACS_ID crystal_ID voxel_X voxel_Y voxel_Z x[mm] y[mm] m q a b c
 X0         0          0         0        18    -91.89    -54.08      1.00      2.17     27.47      2.19      0.07
 X0         0          0         0        17    -81.68    -54.08      1.00      2.43     16.38      2.72      0.00
 X0         0          0         0        16    -71.47    -54.08      0.99      3.87     19.87      2.78      0.00

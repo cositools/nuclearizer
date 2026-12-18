@@ -112,7 +112,7 @@ void MGUIOptionsEventSaver::Create()
   m_SavePoorQualityEvents->SetOn(dynamic_cast<MModuleEventSaver*>(m_Module)->GetSavePoorQualityEvents());
   GeneralFrame->AddFrame(m_SavePoorQualityEvents, TightButtonLayout);
 
-  m_SaveVetoEvents = new TGCheckButton(GeneralFrame, "Save guard ring and shield veto events (Veto)", 1);
+  m_SaveVetoEvents = new TGCheckButton(GeneralFrame, "Save guard ring and ACS veto events (Veto)", 1);
   m_SaveVetoEvents->SetOn(dynamic_cast<MModuleEventSaver*>(m_Module)->GetSaveVetoEvents());
   GeneralFrame->AddFrame(m_SaveVetoEvents, TightButtonLayout);
 

@@ -96,7 +96,7 @@ void MReadOutAssembly::Clear()
   m_GalacticPointingZAxisTheta = 0.0;
   m_GalacticPointingZAxisPhi = 0.0;
 
-  m_ShieldVeto = false;
+  m_ACSVeto = false;
   m_GuardRingVeto = false;
   m_Trigger = true;
   m_InDetector.fill(false);
@@ -855,7 +855,8 @@ void MReadOutAssembly::StreamBDFlags(ostream& S)
   if (m_GuardRingVeto == true) {
     S<<"BD GR Veto"<<endl;
   }
-  if (m_ShieldVeto == true) {
+  if (m_ACSVeto == true) {
+    // Keep the existing record spelling until the forward pipeline is migrated.
     S<<"BD Shield Veto"<<endl;
   }
 
@@ -918,8 +919,8 @@ bool MReadOutAssembly::ParseBDFlags(const MString& Line)
       for (const MString& T: Texts) SetEventReconstructionError(T);
     } else if (Flag == "GR Veto") {
       SetGuardRingVeto();
-    } else if (Flag == "Shield Veto") {
-      SetShieldVeto();
+    } else if (Flag == "ACS Veto" || Flag == "Shield Veto") {
+      SetACSVeto();
     } else if (Flag == "No hits") {
       // Written by StreamRoa for events without hits, nothing to set
     } else {
@@ -1016,7 +1017,7 @@ bool MReadOutAssembly::IsVeto() const
 {
   // Return true if one of the veto flags has been set
 
-  if (m_ShieldVeto == true) return true;
+  if (m_ACSVeto == true) return true;
   if (m_GuardRingVeto == true) return true;
 
   return false;
