@@ -95,12 +95,11 @@ void MGUIOptionsDEESMEX::Create()
 
   m_OptionsFrame->AddFrame(VetoButtonFrame, LabelLayout);
 
-  /*
-  m_DeadStripFileSelector = new MGUIEFileSelector(m_OptionsFrame, "Please select a dead strip file:",
-    dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->GetDeadStripFileName());
-  m_DeadStripFileSelector->SetFileType("Dead strips file", "*.txt");
-  m_OptionsFrame->AddFrame(m_DeadStripFileSelector, LabelLayout);
-  */
+  m_DisabledStripsFileSelector = new MGUIEFileSelector(m_OptionsFrame, "Please select a disabled strip file:",
+    dynamic_cast<MModuleDEESMEX*>(m_Module)->GetDisabledStripsFileName());
+  m_DisabledStripsFileSelector->SetFileType("Disabled strips file", "*.csv");
+  m_OptionsFrame->AddFrame(m_DisabledStripsFileSelector, LabelLayout);
+
   m_ThresholdFileSelector = new MGUIEFileSelector(m_OptionsFrame, "Please select a hardware thresholds file:",
     dynamic_cast<MModuleDEESMEX*>(m_Module)->GetHardwareThresholdFileName());
   m_ThresholdFileSelector->SetFileType("Hardware thresholds file", "*.csv");
@@ -239,12 +238,12 @@ bool MGUIOptionsDEESMEX::OnApply()
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetEnableGuardRingVeto(m_EnableGuardRingVetoButton->IsOn());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetApplyTimingResolutionCalibration(m_TimingResolutionCalibrationButton->IsOn());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetHardwareThresholdFileName(m_ThresholdFileSelector->GetFileName());
+  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetDisabledStripsFileName(m_DisabledStripsFileSelector->GetFileName());
 
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetGuardRingThresholdFileName(m_GuardRingThresholdFileSelector->GetFileName());
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetChargeSharingFileName(m_ChargeSharingFileSelector->GetFileName());
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetCrosstalkFileName(m_CrosstalkFileSelector->GetFileName());
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetChargeLossFileName(m_ChargeLossFileSelector->GetFileName());
-  //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetDeadStripFileName(m_DeadStripFileSelector->GetFileName());
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetDepthCalibrationCoeffsFileName(m_DepthCalibrationCoeffsFileSelector->GetFileName());
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetDepthCalibrationTACCalFileName(m_DepthCalibrationTACCalFileSelector->GetFileName());
   //dynamic_cast<MModuleLoaderSimulationsSingleDet*>(m_Module)->SetDepthCalibrationSplinesFileName(m_DepthCalibrationSplinesFileSelector->GetFileName());

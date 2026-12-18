@@ -57,6 +57,10 @@ class MSubModuleChargeTransport : public MSubModule
   void SetDepthCoefficientsFileName( const MString& FileName) { m_DepthCoefficientsFileName = FileName; }
   //! Get filename for coefficients file
   MString GetDepthCoefficientsFileName() const { return m_DepthCoefficientsFileName; }
+  //! Set filename for disabled strips
+  void SetDisabledStripsFileName( const MString& FileName) { m_DisabledStripsFileName = FileName; }
+  //! Get filename for disabled strips
+  MString GetDisabledStripsFileName() const { return m_DisabledStripsFileName; }
 
   //! Default destructor
   virtual ~MSubModuleChargeTransport();
@@ -131,6 +135,14 @@ class MSubModuleChargeTransport : public MSubModule
   unordered_map<int, vector<double>> m_HoleDriftTimes;
   //! The corresponding hole-drift-time interpolation spline
   unordered_map<int, TSpline3*> m_HoleDriftSplines;
+
+  //! Filename for disabled strips
+  MString m_DisabledStripsFileName;
+
+  //! The list of all disabled strips
+  vector<MReadOutElementDoubleStrip> m_DisabledStrips;
+  //! Map of shorted strips and through which strip they are read out
+  map<MReadOutElementDoubleStrip, tuple<unsigned int, unsigned int>> m_ShortedStrips;
 
   // private members:
  private:
