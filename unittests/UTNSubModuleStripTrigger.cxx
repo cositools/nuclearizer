@@ -54,7 +54,7 @@ class UTNSubModuleStripTrigger : public MUnitTest
   bool TestGuardRingVeto();
   //! Test the dead time handling
   bool TestDeadTime();
-  //! Test the fast-clear dead time after a shield veto
+  //! Test the fast-clear dead time after an ACS veto
   bool TestFastClear();
 
   //! Write the dead time file and return its name, or an empty string on failure

@@ -89,8 +89,8 @@ class MSubModuleStripTrigger : public MSubModule
       EventTime <= m_ASICLastHitTime + m_StripCoincidenceWindow;
   }
 
-  //! Apply GeD deadtime cause by shield hard veto
-  void ApplyFastClearDeadtime(const MTime& ShieldVetoTime);
+  //! Apply GeD deadtime cause by ACS hard veto
+  void ApplyFastClearDeadtime(const MTime& ACSVetoTime);
 
   //! Check if GeD is currently dead
   bool IsGeDDead() const { return m_IsGeDDead; }
@@ -152,7 +152,7 @@ class MSubModuleStripTrigger : public MSubModule
   double m_StripCoincidenceWindow;
   //! ADC deadtime per channel read out
   double m_ASICDeadTimePerChannel;
-  //! Fast-clear deadtime after a shield veto
+  //! Fast-clear deadtime after an ACS veto
   double m_FastClearDeadTime;
   //! End of the last fast-clear interval already included in the statistics
   MTime m_FastClearDeadTimeEnd;
@@ -167,7 +167,7 @@ class MSubModuleStripTrigger : public MSubModule
   double m_StripCoincidenceWindowFromFile;
   //! ASIC deadtime per channel read out in seconds as set in file
   double m_ASICDeadTimePerChannelFromFile;
-  //! Fast-clear deadtime after a shield veto in seconds as set in file
+  //! Fast-clear deadtime after an ACS veto in seconds as set in file
   double m_FastClearDeadTimeFromFile;
   //! Strip delay 1 before readout in seconds as set in file
   double m_StripDelayAfter1FromFile;

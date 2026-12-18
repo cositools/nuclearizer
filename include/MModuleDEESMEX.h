@@ -30,7 +30,7 @@
 #include "MSubModuleRandomCoincidence.h"
 #include "MSubModuleACSEnergyCorrection.h"
 #include "MSubModuleACSReadout.h"
-#include "MSubModuleShieldTrigger.h"
+#include "MSubModuleACSTrigger.h"
 #include "MSubModuleChargeTransport.h"
 #include "MSubModuleStripReadout.h"
 #include "MSubModuleStripReadoutNoise.h"
@@ -223,8 +223,8 @@ class MModuleDEESMEX : public MModule
   //! The sub module handling the ACS readout
   MSubModuleACSReadout m_ACSReadout;
 
-  //! The sub module handling the shield deadtime and veto
-  MSubModuleShieldTrigger m_ShieldTrigger;
+  //! The sub module handling the ACS deadtime and veto
+  MSubModuleACSTrigger m_ACSTrigger;
 
   //! The sub module handling charge transport to grid and voxelation into strips
   MSubModuleChargeTransport m_ChargeTransport;
