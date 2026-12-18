@@ -101,22 +101,31 @@ bool MModuleLoaderMeasurements::AnalyzeEvent(MReadOutAssembly* Event)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-
-void MModuleLoaderMeasurements::LoadDetectorIDsFromGeometry()
+// Return the detector IDs of all GeDs in the geometry
+set<unsigned int> MModuleLoaderMeasurements::GetDetectorIDsFromGeometry(MDGeometryQuest* Geometry)
 {
-  // Collect the detector IDs of all GeDs in the geometry
+  set<unsigned int> DetectorIDs;
 
-  m_DetectorIDsInGeometry.clear();
+  if (Geometry == nullptr) return DetectorIDs;
 
-  if (m_Geometry == nullptr) return;
-
-  for (MDDetector* Detector : m_Geometry->GetDetectorList()) {
+  for (MDDetector* Detector : Geometry->GetDetectorList()) {
     MString Name = Detector->GetName();
     if (Detector->GetTypeName() == "Strip3D" && Name.BeginsWith("GeD_") == true) {
       Name.RemoveAllInPlace("GeD_");
-      m_DetectorIDsInGeometry.insert(Name.ToUnsignedInt());
+      DetectorIDs.insert(Name.ToUnsignedInt());
     }
   }
+
+  return DetectorIDs;
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+
+// Collect the detector IDs of all GeDs in the geometry=
+void MModuleLoaderMeasurements::LoadDetectorIDsFromGeometry()
+{
+  m_DetectorIDsInGeometry = GetDetectorIDsFromGeometry(m_Geometry);
 
   // Keep all strip hits if the detector names don't follow convention
   if (m_DetectorIDsInGeometry.empty() == true && g_Verbosity >= c_Warning) {

@@ -449,7 +449,7 @@ bool UTNModuleSaverMeasurementsFITS::TestL1a()
   Passed = EvaluateTrue("AnalyzeEvent()", "L1a", "The c_EventSaver analysis progress is set", Events[0]->HasAnalysisProgress(MAssembly::c_EventSaver)) && Passed;
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "L1a", "The extension is GED_L1A", ReadKey(File, "EXTNAME"), MString("GED_L1A")) && Passed;
+  Passed = Evaluate("Finalize()", "L1a", "The extension is GCT_L1A", ReadKey(File, "EXTNAME"), MString("GCT_L1A")) && Passed;
   Passed = Evaluate("Finalize()", "L1a", "Two rows are written", CountRows(File), 2L) && Passed;
 
   MModuleLoaderMeasurementsFITS L;
@@ -495,7 +495,7 @@ bool UTNModuleSaverMeasurementsFITS::TestL1b()
   MString File = WriteEvents("l1b.fits", 1, Events);
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "L1b", "The extension is GED_L1B", ReadKey(File, "EXTNAME"), MString("GED_L1B")) && Passed;
+  Passed = Evaluate("Finalize()", "L1b", "The extension is GCT_L1B", ReadKey(File, "EXTNAME"), MString("GCT_L1B")) && Passed;
   Passed = Evaluate("Finalize()", "L1b", "Four rows are written", CountRows(File), 4L) && Passed;
   Passed = EvaluateTrue("Finalize()", "L1b", "The L1b-only column VETO exists", HasColumn(File, "VETO")) && Passed;
   Passed = EvaluateTrue("Finalize()", "L1b", "The L1b-only column QUALITY_FLAG exists", HasColumn(File, "QUALITY_FLAG")) && Passed;
@@ -538,7 +538,7 @@ bool UTNModuleSaverMeasurementsFITS::TestL1b()
   // VETO: 0 = none, 1 = hard ACD veto, 2 = soft ACD veto, 3 = guard ring veto
   Passed = Evaluate("AnalyzeEvent()", "L1b", "VETO has one element per event", ColumnShape(Veto), Scalar) && Passed;
   if (ColumnShape(Veto) == Scalar) {
-    Passed = ExpectedToFail(EvaluateNear("AnalyzeEvent()", "L1b event 1 with guard ring veto", "VETO is 3 for a guard ring veto", Veto[0][0], 3.0, 1e-12)) && Passed;
+    Passed = EvaluateNear("AnalyzeEvent()", "L1b event 1 with guard ring veto", "VETO is 3 for a guard ring veto", Veto[0][0], 3.0, 1e-12) && Passed;
     Passed = EvaluateNear("AnalyzeEvent()", "L1b event 2 without veto", "VETO is 0 without veto", Veto[1][0], 0.0, 1e-12) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "L1b event 3 with shield veto", "VETO is an ACD veto (1 or 2) for a shield veto", Veto[2][0] == 1.0 || Veto[2][0] == 2.0) && Passed;
   }
@@ -579,7 +579,7 @@ bool UTNModuleSaverMeasurementsFITS::TestL2()
   Passed = EvaluateTrue("AnalyzeEvent()", "L2 bad event", "Skipped events still get the c_EventSaver analysis progress", E2->HasAnalysisProgress(MAssembly::c_EventSaver)) && Passed;
   for (MReadOutAssembly* E : Events) delete E;
 
-  Passed = Evaluate("Finalize()", "L2", "The extension is GED_L2", ReadKey(File, "EXTNAME"), MString("GED_L2")) && Passed;
+  Passed = Evaluate("Finalize()", "L2", "The extension is GCT_L2", ReadKey(File, "EXTNAME"), MString("GCT_L2")) && Passed;
   Passed = Evaluate("Finalize()", "L2", "Bad events are screened out: two rows", CountRows(File), 2L) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no VETO column", HasColumn(File, "VETO")) && Passed;
   Passed = EvaluateFalse("Finalize()", "L2", "There is no QUALITY_FLAG column", HasColumn(File, "QUALITY_FLAG")) && Passed;

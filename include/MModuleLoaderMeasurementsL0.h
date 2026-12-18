@@ -81,13 +81,14 @@ class MModuleLoaderMeasurementsL0 : public MModuleLoaderMeasurements
   //! Open the L0 file. Auto-detects whether it has a 20-byte L0 header (from MOC simulator) or is raw CCSDS packets.
   bool OpenL0File(MString FileName);
 
-  //! Read the next CCSDS packet from the file and populate Event.
+  //! Read the next CCSDS packet from the file into m_PacketData
   //! Returns false on EOF or unrecoverable read error.
-  bool ReadNextPacket(MReadOutAssembly* Event);
+  bool ReadNextPacket();
 
   //! Decode the bit-packed HIT_DATA payload into MStripHit objects on Event.
-  //! Returns false on parsing error.
-  bool DecodeHitData(const std::vector<uint8_t>& hitData, unsigned int expectedHits, MReadOutAssembly* Event);
+  //! Return the bytes used, rounded up to a whole byte
+  //! If there is any parsing error, skip this packet.
+  size_t DecodeHitData(const std::vector<uint8_t>& hitData, unsigned int expectedHits, MReadOutAssembly* Event);
 
 
 
@@ -110,6 +111,19 @@ class MModuleLoaderMeasurementsL0 : public MModuleLoaderMeasurements
 
   //! Total number of packets read so far
   unsigned long m_PacketsRead;
+
+  //! Total number of events read so far
+  unsigned long m_EventCount;
+
+  //! The current packet data
+  std::vector<uint8_t> m_PacketData;
+
+  //! Index to indicate which event we are at in a packet
+  size_t m_EventBeginPos;
+
+  //! Time of the current packet
+  uint32_t m_PacketSeconds;
+  uint32_t m_PacketSubSecond;
 
   //! Number of events skipped because all their strip hits were on detectors not in the geometry
   unsigned long m_NEventsOnlyUnknownDetectors;

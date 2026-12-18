@@ -27,9 +27,7 @@
 #include "MModuleSaverMeasurementsL0.h"
 
 // Standard libs:
-#include <algorithm>
 #include <cstring>
-#include <set>
 using namespace std;
 
 // ROOT libs:
@@ -40,6 +38,8 @@ using namespace std;
 
 // Nuclearizer libs:
 #include "MGUIOptionsSaverMeasurementsL0.h"
+#include "MEventTypeClassifier.h"
+#include "MModuleLoaderMeasurements.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -127,6 +127,8 @@ bool MModuleSaverMeasurementsL0::Initialize()
     return false;
   }
   m_StripMapLoaded = true;
+
+  m_DetectorIDsInGeometry = MModuleLoaderMeasurements::GetDetectorIDsFromGeometry(m_Geometry);
 
   m_SequenceCount = 0;
   m_TotalEventsWritten = 0;
@@ -233,7 +235,7 @@ void MModuleSaverMeasurementsL0::PackBitsIntoBitstream(std::vector<uint8_t>& bit
 uint64_t MModuleSaverMeasurementsL0::EncodeNormalHit(int stripID, bool fastTiming, int adc, int tac)
 {
   // A normal strip hit (Type 0x0) - 44 bits
-  // Format: HitType: 4 bits + StripID 11 bits + Timing Type: 1bit + ADC Data: 14 bits + TAC Data: 14 bits
+  // Format: HitType: 4 bits + Timing Type: 1 bit + StripID: 11 bits + ADC Data: 14 bits + TAC Data: 14 bits
   // Returns 44 bits packed into the lower bits of a uint64_t
 
   uint64_t hitType = 0x0;
@@ -242,8 +244,8 @@ uint64_t MModuleSaverMeasurementsL0::EncodeNormalHit(int stripID, bool fastTimin
   uint64_t eng = adc & 0x3FFF;           // 14 bits
   uint64_t tim = tac & 0x3FFF;           // 14 bits
 
-  // Pack bits: [HitType:4][StripID:11][TimingType:1][Energy:14][TimingData:14] = 44 bits
-  uint64_t encoded = (hitType << 40) | (strip << 29) | (dt << 28) | (eng << 14) | tim;
+  // Pack bits: [HitType:4][TimingType:1][StripID:11][Energy:14][TimingData:14] = 44 bits
+  uint64_t encoded = (hitType << 40) | (dt << 39) | (strip << 28) | (eng << 14) | tim;
 
   return encoded;
 }
@@ -255,7 +257,7 @@ uint64_t MModuleSaverMeasurementsL0::EncodeNormalHit(int stripID, bool fastTimin
 uint64_t MModuleSaverMeasurementsL0::EncodeNeighborHit(int stripID, bool fastTiming, int adc, int tac)
 {
   // A neighboring strip hit (Type 0x1) - 36 bits
-  // Format: HitType: 4 bits + StripID: 11 bits + Timing Type: 1 bit + ADC Data: 10 bits + TAC Data: 10 bits
+  // Format: HitType: 4 bits + Timing Type: 1 bit + StripID: 11 bits + ADC Data: 10 bits + TAC Data: 10 bits
   // Returns 36 bits packed into the lower bits of a uint64_t
 
   uint64_t hitType = 0x1;
@@ -264,8 +266,8 @@ uint64_t MModuleSaverMeasurementsL0::EncodeNeighborHit(int stripID, bool fastTim
   uint64_t eng = adc & 0x3FF;            // 10 bits
   uint64_t tim = tac & 0x3FF;            // 10 bits
 
-  // Pack bits: [HitType:4][StripID:11][TimingType:1][Energy:10][TimingData:10] = 36 bits
-  uint64_t encoded = (hitType << 32) | (strip << 21) | (dt << 20) | (eng << 10) | tim;
+  // Pack bits: [HitType:4][TimingType:1][StripID:11][Energy:10][TimingData:10] = 36 bits
+  uint64_t encoded = (hitType << 32) | (dt << 31) | (strip << 20) | (eng << 10) | tim;
 
   return encoded;
 }
@@ -296,102 +298,58 @@ uint32_t MModuleSaverMeasurementsL0::EncodeGuardRingHit(int stripID, int adc)
 
 uint8_t MModuleSaverMeasurementsL0::GetEventType(MReadOutAssembly* Event)
 {
-  // Compute event type based on Table 32 from COSI-ICD-011-FEE PL-REV-A
+  return MEventTypeClassifier::Classify(Event);
+}
 
-  // Event type depends on: number of detectors hit + veto status
-  // Type Value (hex) | Type Description
-  //     0x00         | Multi-detector Compton, no veto
-  //     0x01         | Single-detector Compton, no veto  
-  //     0x02         | Single-site, no veto
-  //     0x03         | Multi-detector event with GR veto
-  //     0x04         | Single-detector event with GR veto
-  //     0x05         | Single site with GR veto
-  //     0x06         | Multi-detector event with hard Shield veto
-  //     0x07         | Single-detector event with hard Shield veto
-  //     0x08         | Single site with hard Shield veto
-  //     0x09         | Multi-detector event with soft Shield veto
-  //     0x0A         | Single-detector event with soft Shield veto
-  //     0x0B         | Single site with soft Shield veto
-  //     0x0C         | GR event
-  //     0x0D         | FEE debug event
 
-  // Count unique detectors and collect strip IDs by side
-  set<int> uniqueDetectors;
-  vector<int> lvStrips;  // LV side strip IDs
-  vector<int> hvStrips;  // HV side strip IDs
+////////////////////////////////////////////////////////////////////////////////
 
-  unsigned int numHits = Event->GetNStripHits();
-  for (unsigned int i = 0; i < numHits; ++i) {
-    MStripHit* hit = Event->GetStripHit(i);
-    uniqueDetectors.insert(hit->GetDetectorID());
 
-    if (hit->IsLowVoltageStrip()) {
-      lvStrips.push_back(hit->GetStripID());
-    } else {
-      hvStrips.push_back(hit->GetStripID());
-    }
+uint8_t MModuleSaverMeasurementsL0::GetStatusByte(uint8_t EventType)
+{
+  // Status byte of the HITS field:
+  //   bit 3: soft veto, bit 2: hard veto, bit 1: to be continued packet, bit 0: packet with no FLAG
+  uint8_t Status = 0;
+  if (EventType >= 0x06 && EventType <= 0x08) {
+    Status = 0x04;
+  } else if (EventType >= 0x09 && EventType <= 0x0B) {
+    Status = 0x08;
   }
-  int nDetectors = uniqueDetectors.size();
+  return Status;
+}
 
-  // Determine detector category:
-  // 0 = multi-detector (Multi-detector Compton event is at least two simultaneous hits in different detectors, 
-  //     but not more than a programmable maximum number, nominally 20 (all hits, >20 is a shower))
-  // 1 = single-detector Compton (Single-detector Compton event is two triggered strips on one side of the detector that are 
-  //     separated by at least 2 (TBD, but programmable) strips, and at least 1 strip on the other side. Event type 0x15 counts 
-  //     events with multiple triggered strips on one detector that are not neighboring and also don’t meet the minimum separation.)
-  // 2 = single-site (Single-site is >=1 triggered strip on each side of a detector, multiple triggered strips are allowed if they’re neighboring)
-  // Note: 
-  //      * Soft Guard ring (GR) veto, any hit or event that has a simultaneous hit on the guard ring in any detector (no hard veto possible)
-  //      * Hard veto from shields, interrupts GeD data taking when simultaneous hit is measured in BGO
-  //      * Soft veto from shields, when at least one ACS ASIC is busy, any new GeD events are flagged to be filtered out
 
-  int detectorCategory;
-  if (nDetectors >= 2) {
-    detectorCategory = 0;  // Multi-detector
-  } else if (nDetectors == 1) {
-    // Check if any strips on same side are separated by >= 2
-    // Single-detector Compton: two triggered strips separated by at least 2 strips
-    // Single-site: all strips neighboring
+////////////////////////////////////////////////////////////////////////////////
 
-    bool hasComptonGap = false;
+// reusable write event method
+void MModuleSaverMeasurementsL0::WriteEventPacket(uint32_t Seconds, uint32_t Subseconds, uint32_t TruncTime, uint8_t Status, uint8_t HitCount, const std::vector<uint8_t>& HitData, uint8_t EventType)
+{
+  // calculate the length of the hit data in bytes 
+  uint16_t hitDataLength = HitData.size();
+  uint16_t packetDataLength = 8 + 4 + 2 + 1 + hitDataLength - 1;
 
-    // Check LV side for gaps
-    if (lvStrips.size() >= 2) {
-      sort(lvStrips.begin(), lvStrips.end());
-      for (size_t i = 1; i < lvStrips.size(); ++i) {
-        if (lvStrips[i] - lvStrips[i-1] >= 2) {
-          hasComptonGap = true;
-          break;
-        }
-      }
-    }
+  // Write CCSDS Primary Header
+  WriteCCSDSPrimaryHeader(APID_DD, m_SequenceCount, packetDataLength);
+  m_SequenceCount = (m_SequenceCount + 1) & 0x3FFF;
 
-    // Check HV side for gaps
-    if (!hasComptonGap && hvStrips.size() >= 2) {
-      sort(hvStrips.begin(), hvStrips.end());
-      for (size_t i = 1; i < hvStrips.size(); ++i) {
-        if (hvStrips[i] - hvStrips[i-1] >= 2) {
-          hasComptonGap = true;
-          break;
-        }
-      }
-    }
+  // Write Secondary Header
+  WriteSecondaryHeader(Seconds, Subseconds);
 
-    detectorCategory = hasComptonGap ? 1 : 2;
-  } else {
-    detectorCategory = 2;  // detector == 0, default to single-site
-  }
+  // Write TRUNC_TIME (4 bytes)
+  WriteUInt32BE(TruncTime);
 
-  // Determine veto status and return event type
-  if (Event->GetGuardRingVeto()) {
-    // GR veto: 0x03, 0x04, 0x05
-    return 0x03 + detectorCategory;
-  } else if (Event->GetShieldVeto()) {
-    // Shield veto (using soft veto codes): 0x09, 0x0A, 0x0B
-    return 0x09 + detectorCategory;
-  } else {
-    // No veto: 0x00, 0x01, 0x02
-    return 0x00 + detectorCategory;
+  // Write status byte (1 byte)
+  m_OutFile.write(reinterpret_cast<char*>(&Status), 1);
+
+  // Write HITS number of hits (1 byte)
+  m_OutFile.write(reinterpret_cast<char*>(&HitCount), 1);
+
+  // Write ETYPE (1 byte)
+  m_OutFile.write(reinterpret_cast<char*>(&EventType), 1);
+
+  // Write HIT_DATA
+  if (!HitData.empty()) {
+    m_OutFile.write(reinterpret_cast<const char*>(HitData.data()), HitData.size());
   }
 }
 
@@ -425,81 +383,66 @@ bool MModuleSaverMeasurementsL0::AnalyzeEvent(MReadOutAssembly* Event)
   uint32_t subsec4MHz = (eventNanoseconds * 4) / 1000;
   uint32_t truncTime = (seconds10bit << 22) | (subsec4MHz & 0x3FFFFF);
 
+  uint8_t etype = GetEventType(Event);
+  uint8_t status = GetStatusByte(etype);
+
   // Collect all strip hits and pack them into a continuous bit stream
   unsigned int numHits = Event->GetNStripHits();
   std::vector<uint8_t> hitData;
   int bitOffset = 0;
-  int totalBits = 0;
+  unsigned int hitsInEvent = 0;
 
   for (unsigned int i = 0; i < numHits; ++i) {
     MStripHit* hit = Event->GetStripHit(i);
 
     // Get strip info
-    int detID = hit->GetDetectorID() & 0xF;     // 4 bits (0-15)
-    int side = hit->IsLowVoltageStrip() ? 0 : 1; // 1 bit
-    int stripNum = hit->GetStripID() & 0x3F;     // 6 bits (0-63)
-    int stripID = 0;
-    if (m_StripMap.HasROIDetSideStrip(detID, hit->IsLowVoltageStrip(), stripNum)) {
-      stripID = (int)m_StripMap.GetReadOutID(detID, hit->IsLowVoltageStrip(), stripNum);
+    unsigned int detID = hit->GetDetectorID();
+    unsigned int stripNum = hit->GetStripID();
+    
+    // Skipping hits where its detector are not in the geometry (same as L0 loader)
+    if (m_DetectorIDsInGeometry.empty() == false && m_DetectorIDsInGeometry.count(detID) == 0) {
+      if (g_Verbosity >= c_Error) {
+        cout<<m_XmlTag<<": Event "<<Event->GetID()<<": detector "<<detID<<" is not in the geometry; skipping this hit"<<endl;
+      }
+      continue;
     }
+
+    // if no read-out ID in the strip map, the hit is not valid
+    if (m_StripMap.HasROIDetSideStrip(detID, hit->IsLowVoltageStrip(), stripNum) == false) {
+      if (g_Verbosity >= c_Warning) {
+        cout<<m_XmlTag<<": Event "<<Event->GetID()<<": detector "<<detID<<(hit->IsLowVoltageStrip() ? " LV" : " HV")
+            <<" strip "<<stripNum<<" is not in the strip map; skipping this hit"<<endl;
+      }
+      continue;
+    }
+    int stripID = (int)m_StripMap.GetReadOutID(detID, hit->IsLowVoltageStrip(), stripNum);
     bool fastTiming = hit->HasFastTiming();
     int adc = (int)hit->GetADCUnits();
     int tac = (int)hit->GetTAC();
 
+    // hitData reached MAX_HITS_PER_EVENT (currently 255), flush the hitData into the event, and continue the rest in the next packet
+    if (hitsInEvent == MAX_HITS_PER_EVENT) {
+      WriteEventPacket(eventSeconds, subsec40MHz, truncTime, status | STATUS_TO_BE_CONTINUED, hitsInEvent, hitData, etype);
+      hitData.clear();
+      bitOffset = 0;
+      hitsInEvent = 0;
+    }
+
     if (hit->IsGuardRing()) {
       uint32_t encoded = EncodeGuardRingHit(stripID, adc);
       PackBitsIntoBitstream(hitData, bitOffset, encoded, 24);
-      totalBits += 24;
     } else if (hit->IsNearestNeighbor()) {
       uint64_t encoded = EncodeNeighborHit(stripID, fastTiming, adc, tac);
       PackBitsIntoBitstream(hitData, bitOffset, encoded, 36);
-      totalBits += 36;
     } else {
       uint64_t encoded = EncodeNormalHit(stripID, fastTiming, adc, tac);
       PackBitsIntoBitstream(hitData, bitOffset, encoded, 44);
-      totalBits += 44;
     }
+    ++hitsInEvent;
   }
 
-  // get the length of hitData in bytes
-  uint16_t hlen = (totalBits + 7) / 8;
-
-  // Build packet data: TRUNC_TIME: 4 bytes + NumHits: 6 bits, HLEN(Lenght of the hit data): 10 bits, ETYPE: 8 bits 
-  //                    = 4 bytes + 3 bytes(6+10+8 bits) = 7 bytes + HLEN bytes
-  uint8_t hits6 = numHits & 0x3F;  // 6 bits
-  uint16_t hlen10 = hlen & 0x3FF;  // 10 bits
-  uint8_t etype = GetEventType(Event);
-
-  // Calculate total packet data length (after primary header)
-  // = Secondary Header (8) + TRUNC_TIME (4) + HITS + HLEN + ETYPE (3) + HIT_DATA (hlen)
-  uint16_t packetDataLength = 8 + 4 + 3 + hlen - 1;
-
-  // Write CCSDS Primary Header
-  WriteCCSDSPrimaryHeader(APID_DD, m_SequenceCount, packetDataLength);
-  m_SequenceCount = (m_SequenceCount + 1) & 0x3FFF;
-
-  // Write Secondary Header
-  WriteSecondaryHeader(eventSeconds, subsec40MHz);
-
-  // Write TRUNC_TIME (4 bytes)
-  WriteUInt32BE(truncTime);
-
-  // Write HITS (6 bits) + HLEN (10 bits) + ETYPE(8 bits) = 3 bytes
-  // Byte 0: 6 bits from HITS, and first 2 bits from HLEN
-  uint8_t byte0 = (hits6 << 2) | ((hlen10 >> 8) & 0x03);
-  // Byte 1: the rest 8 bits from HLEN
-  uint8_t byte1 = hlen10 & 0xFF;
-  // Byte 2: ETYPE
-  uint8_t byte2 = etype;
-
-  m_OutFile.write(reinterpret_cast<char*>(&byte0), 1);
-  m_OutFile.write(reinterpret_cast<char*>(&byte1), 1);
-  m_OutFile.write(reinterpret_cast<char*>(&byte2), 1);
-
-  // Write HIT_DATA
-  if (!hitData.empty()) {
-    m_OutFile.write(reinterpret_cast<char*>(hitData.data()), hitData.size());
-  }
+  // Write the rest of the hitData into packet
+  WriteEventPacket(eventSeconds, subsec40MHz, truncTime, status, hitsInEvent, hitData, etype);
 
   Event->SetAnalysisProgress(MAssembly::c_EventSaver);
   m_TotalEventsWritten++;

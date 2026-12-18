@@ -57,6 +57,9 @@ class MModuleLoaderMeasurements : public MModule, public MFileEvents
   //! Create an XML node tree from the configuration
   virtual MXmlNode* CreateXmlConfiguration() = 0;
 
+  //! Return the detector IDs from the geometry
+  static set<unsigned int> GetDetectorIDsFromGeometry(MDGeometryQuest* Geometry);
+
 
   // protected methods:
  protected:

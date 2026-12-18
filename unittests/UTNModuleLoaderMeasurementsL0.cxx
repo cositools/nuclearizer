@@ -103,7 +103,7 @@ bool UTNModuleLoaderMeasurementsL0::Run()
 
 MString UTNModuleLoaderMeasurementsL0::WriteStripMap()
 {
-  // Detector 0: LV strips 0-9 = ROI 100-109, HV strips 0-9 = ROI 200-209, LV guard ring strip 64 = ROI 300
+  // Detector 0: LV strips 0-9 = ROI 100-109, HV strips 0-9 = ROI 200-209, LV guard ring strip 64 = ROI 2049
   // Detector 1: LV strips 0-9 = ROI 400-409, HV strips 0-9 = ROI 500-509
   MString C = "# Columns are strip_id, detector, side (0=LV, 1=HV), strip\n";
   for (unsigned int s = 0; s < 10; ++s) {
@@ -112,7 +112,7 @@ MString UTNModuleLoaderMeasurementsL0::WriteStripMap()
     C += MString("") + (400 + s) + " 1 0 " + s + "\n";
     C += MString("") + (500 + s) + " 1 1 " + s + "\n";
   }
-  C += "300 0 0 64\n";
+  C += "2049 0 0 64\n";
 
   MString FileName = GetTemporaryFileName("l0.stripmap.map");
   if (WriteTextFile(FileName, C) == false) return "";
@@ -181,9 +181,9 @@ vector<uint8_t> UTNModuleLoaderMeasurementsL0::CreatePacket(uint16_t APID, unsig
   P.push_back(0x00); P.push_back(0x00); P.push_back(0x00); P.push_back(0x00);
   // Trunc time
   P.push_back(0x00); P.push_back(0x00); P.push_back(0x00); P.push_back(0x00);
-  // HITS, HLEN, ETYPE
-  P.push_back(((NHits & 0x3F) << 2) | ((HitData.size() >> 8) & 0x3));
-  P.push_back(HitData.size() & 0xFF);
+  // HITS (status byte, number of hits), ETYPE
+  P.push_back(0x00);
+  P.push_back(NHits & 0xFF);
   P.push_back(EventType);
   P.insert(P.end(), HitData.begin(), HitData.end());
   return P;
@@ -377,7 +377,7 @@ bool UTNModuleLoaderMeasurementsL0::TestRoundTrip()
   Passed = Evaluate("AnalyzeEvent()", "three packets", "Three events are read", (unsigned int) Read.size(), 3u) && Passed;
   if (Read.size() >= 1) {
     MReadOutAssembly* R = Read[0];
-    Passed = Evaluate("AnalyzeEvent()", "event 1", "The event ID is the packet number 1", R->GetID(), (unsigned long) 1) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "event 1", "The event ID is the event number 1", R->GetID(), (unsigned long) 1) && Passed;
     Passed = EvaluateTrue("AnalyzeEvent()", "event 1", "The event loader analysis progress is set", R->HasAnalysisProgress(MAssembly::c_EventLoader)) && Passed;
     Passed = EvaluateNear("AnalyzeEvent()", "event 1", "The RTS time survives within 25 ns", R->GetTimeRTS().GetAsDouble(), 1000.5, 3e-8) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "event 1", "Three strip hits are read", R->GetNStripHits(), 3u) && Passed;
@@ -400,27 +400,50 @@ bool UTNModuleLoaderMeasurementsL0::TestRoundTrip()
   }
   if (Read.size() >= 2) {
     MReadOutAssembly* R = Read[1];
-    Passed = Evaluate("AnalyzeEvent()", "event 2", "The event ID is the packet number 2", R->GetID(), (unsigned long) 2) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "event 2", "The event ID is the event number 2", R->GetID(), (unsigned long) 2) && Passed;
     Passed = Evaluate("AnalyzeEvent()", "event 2", "Two strip hits are read", R->GetNStripHits(), 2u) && Passed;
     if (R->GetNStripHits() == 2) {
       Passed = Evaluate("AnalyzeEvent()", "event 2", "The strip hits are in detector 1", R->GetStripHit(0)->GetDetectorID(), 1u) && Passed;
     }
-    Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "event 2", "The shield veto encoded in the event type survives", R->GetShieldVeto())) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "event 2", "The shield veto encoded in the event type survives", R->GetShieldVeto()) && Passed;
   }
   if (Read.size() >= 3) {
     MReadOutAssembly* R = Read[2];
-    Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "event 3", "The guard ring veto survives", R->GetGuardRingVeto())) && Passed;
-    Passed = ExpectedToFail(Evaluate("AnalyzeEvent()", "event 3", "Both strip hits survive including the guard ring hit", R->GetNStripHits(), 2u)) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "event 3", "The guard ring veto survives", R->GetGuardRingVeto()) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "event 3", "Both strip hits survive including the guard ring hit", R->GetNStripHits(), 2u) && Passed;
     bool FoundGR = false;
     for (unsigned int i = 0; i < R->GetNStripHits(); ++i) {
       MStripHit* S = R->GetStripHit(i);
       if (S->IsGuardRing() == true && S->GetDetectorID() == 0 && S->GetStripID() == 64) FoundGR = true;
     }
-    Passed = ExpectedToFail(EvaluateTrue("AnalyzeEvent()", "event 3", "The guard ring hit keeps its detector and strip ID", FoundGR)) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "event 3", "The guard ring hit keeps its detector and strip ID", FoundGR) && Passed;
   }
 
   for (MReadOutAssembly* E : Written) delete E;
   for (MReadOutAssembly* E : Read) delete E;
+
+  // Create an event with 300 strip hits, which splits into (255 + 45) and is joined back by the loader
+  MReadOutAssembly* Big = new MReadOutAssembly();
+  Big->SetTimeRTS(MTime(1000, 0));
+  for (unsigned int i = 0; i < 300; ++i) AddStripHit(*Big, 0, i % 10, (i % 2 == 0), 1000 + i, 2000);
+
+  // Create a second normal event with 56 strip hits
+  MReadOutAssembly* Normal = new MReadOutAssembly();
+  Normal->SetTimeRTS(MTime(1001, 0));
+  for (unsigned int i = 0; i < 56; ++i) AddStripHit(*Normal, 1, i % 10, (i % 2 == 0), 100 + i, 200);
+  vector<MReadOutAssembly*> SplitWritten = { Big, Normal };
+
+  MString SplitFile = WriteWithSaver("roundtrip_split.bin", SplitWritten);
+  vector<MReadOutAssembly*> SplitRead = ReadAll(SplitFile, WriteStripMap());
+  Passed = Evaluate("AnalyzeEvent()", "300 + 56 strip hits", "Two events are read", (unsigned int) SplitRead.size(), 2u) && Passed;
+
+  if (SplitRead.size() == 2) {
+    Passed = Evaluate("AnalyzeEvent()", "300 + 56 strip hits", "All 300 strip hits are in the first event", SplitRead[0]->GetNStripHits(), 300u) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "300 + 56 strip hits", "All 56 strip hits are in the second event", SplitRead[1]->GetNStripHits(), 56u) && Passed;
+  }
+
+  for (MReadOutAssembly* E : SplitWritten) delete E;
+  for (MReadOutAssembly* E : SplitRead) delete E;
 
   return Passed;
 }
@@ -470,8 +493,8 @@ bool UTNModuleLoaderMeasurementsL0::TestHandCraftedPackets()
   Passed = EvaluateFalse("WriteStripMap()", "strip map", "The fixture file is written", StripMap.IsEmpty()) && Passed;
 
   // Test pulser hit (type 3) with ROI 101, fast, ADC 1234, TAC 4321, followed by a normal hit with unknown ROI 999
-  uint64_t Pulser = (uint64_t(0x3) << 40) | (uint64_t(101) << 29) | (uint64_t(1) << 28) | (uint64_t(1234) << 14) | uint64_t(4321);
-  uint64_t Unknown = (uint64_t(0x0) << 40) | (uint64_t(999) << 29) | (uint64_t(0) << 28) | (uint64_t(10) << 14) | uint64_t(20);
+  uint64_t Pulser = (uint64_t(0x3) << 40) | (uint64_t(1) << 39) | (uint64_t(101) << 28) | (uint64_t(1234) << 14) | uint64_t(4321);
+  uint64_t Unknown = (uint64_t(0x0) << 40) | (uint64_t(0) << 39) | (uint64_t(999) << 28) | (uint64_t(10) << 14) | uint64_t(20);
   vector<uint8_t> HitData(11, 0);
   for (int i = 0; i < 44; ++i) {
     if ((Pulser >> (43 - i)) & 0x1) HitData[i/8] |= (1 << (7 - i % 8));
@@ -560,9 +583,9 @@ bool UTNModuleLoaderMeasurementsL0::TestReinitialize()
 
   Passed = EvaluateTrue("Initialize()", "first time", "Initialize succeeds", Init[0]) && Passed;
   Passed = Evaluate("AnalyzeEvent()", "first pass", "Two events are read", Counts[0], 2u) && Passed;
-  Passed = ExpectedToFail(EvaluateTrue("Initialize()", "second time without Finalize", "Initialize succeeds again", Init[1])) && Passed;
-  Passed = ExpectedToFail(Evaluate("AnalyzeEvent()", "second pass", "Two events are read again", Counts[1], 2u)) && Passed;
-  Passed = ExpectedToFail(Evaluate("AnalyzeEvent()", "second pass", "The event IDs restart at 1", LastID[1], (unsigned long) 2)) && Passed;
+  Passed = EvaluateTrue("Initialize()", "second time without Finalize", "Initialize succeeds again", Init[1]) && Passed;
+  Passed = Evaluate("AnalyzeEvent()", "second pass", "Two events are read again", Counts[1], 2u) && Passed;
+  Passed = Evaluate("AnalyzeEvent()", "second pass", "The event IDs restart at 1", LastID[1], (unsigned long) 2) && Passed;
 
   return Passed;
 }
