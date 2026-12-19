@@ -408,7 +408,7 @@ bool UTNSubModuleShieldTrigger::TestPanels()
       continue;
     }
     Analyze(M, 300.0, Pair.FirstDetector, Pair.FirstCrystal);
-    // 3 us is after the 1 µs coincidence window, but inside the 5 us dead time.
+    // 3 µs is after the 1 µs coincidence window, but inside the 5 µs dead time.
     Analyze(M, 300.000003, Pair.SecondDetector, Pair.SecondCrystal);
     Passed = Evaluate("IsShieldDead()", Scenario, "Only a hit sharing the busy electronics is rejected", M.IsShieldDead(), Pair.SharesDeadTime) && Passed;
     Passed = EvaluateNear("GetShieldDeadTimeEnd()", Scenario, "An independent group starts its own dead time", M.GetShieldDeadTimeEnd().GetAsDouble(), 300.0 + (Pair.SharesDeadTime ? 5e-6 : 8e-6), 2e-9) && Passed;
