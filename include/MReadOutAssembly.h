@@ -109,10 +109,14 @@ class MReadOutAssembly : public MReadOutSequence
   //! Get the guard ring veto flag
   bool GetGuardRingVeto() const { return m_GuardRingVeto; }
 
-  //! Set the shield veto flag
-  void SetShieldVeto(bool Veto = true) { m_ShieldVeto = Veto; }
-  //! Get the shield veto flag
-  bool GetShieldVeto() const { return m_ShieldVeto; }
+  //! Set the ACS veto flag
+  void SetACSVeto(bool Veto = true) { m_ACSVeto = Veto; }
+  //! Get the ACS veto flag
+  bool GetACSVeto() const { return m_ACSVeto; }
+
+  //! Compatibility accessors for forward-pipeline callers not yet using ACS names
+  void SetShieldVeto(bool Veto = true) { SetACSVeto(Veto); }
+  bool GetShieldVeto() const { return GetACSVeto(); }
 
   //! Set the triggered flag
   void SetTrigger(bool Trigger = true) { m_Trigger = Trigger; }
@@ -369,8 +373,8 @@ class MReadOutAssembly : public MReadOutSequence
   //! Guard ring veto flag
   bool m_GuardRingVeto;
 
-  //! Shield veto flag
-  bool m_ShieldVeto;
+  //! ACS veto flag
+  bool m_ACSVeto;
 
   //! Trigger flag of this event
   bool m_Trigger;

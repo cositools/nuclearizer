@@ -56,8 +56,8 @@ class UTNModuleDEESMEX : public MUnitTest
   bool TestInitialize();
   //! Test the full chain for one germanium hit
   bool TestGermaniumHit();
-  //! Test the shield veto
-  bool TestShieldVeto();
+  //! Test the ACS veto
+  bool TestACSVeto();
   //! Test the guard ring veto
   bool TestGuardRingVeto();
   //! Test the GeD dead time
@@ -122,7 +122,7 @@ bool UTNModuleDEESMEX::Run()
   Passed = TestXmlRoundTrip() && Passed;
   Passed = TestInitialize() && Passed;
   Passed = TestGermaniumHit() && Passed;
-  Passed = TestShieldVeto() && Passed;
+  Passed = TestACSVeto() && Passed;
   Passed = TestGuardRingVeto() && Passed;
   Passed = TestDeadTime() && Passed;
 
@@ -150,14 +150,14 @@ MDGeometryQuest* UTNModuleDEESMEX::GetGeometry()
   G += "Material BGO\nBGO.Density 7.13\nBGO.ComponentByAtoms Bi 4\nBGO.ComponentByAtoms Ge 3\nBGO.ComponentByAtoms O 12\n\n";
   G += "Volume WorldVolume\nWorldVolume.Material Vacuum\nWorldVolume.Visibility 0\nWorldVolume.Shape Sphere 0.0 100\nWorldVolume.Mother 0\n\n";
   G += "Volume Wafer\nWafer.Material Germanium\nWafer.Shape BRIK 4.0 4.0 0.75\nWafer.Position 0.0 0.0 0.0\nWafer.Mother WorldVolume\n\n";
-  G += "Volume Shield\nShield.Material BGO\nShield.Shape BRIK 2.0 2.0 2.0\nShield.Position 0.0 0.0 10.0\nShield.Mother WorldVolume\n\n";
-  G += "Volume Shield2\nShield2.Material BGO\nShield2.Shape BRIK 2.0 2.0 2.0\nShield2.Position -6.0 0.0 10.0\nShield2.Mother WorldVolume\n\n";
+  G += "Volume ACSVolume\nACSVolume.Material BGO\nACSVolume.Shape BRIK 2.0 2.0 2.0\nACSVolume.Position 0.0 0.0 10.0\nACSVolume.Mother WorldVolume\n\n";
+  G += "Volume ACSVolume2\nACSVolume2.Material BGO\nACSVolume2.Shape BRIK 2.0 2.0 2.0\nACSVolume2.Position -6.0 0.0 10.0\nACSVolume2.Mother WorldVolume\n\n";
   G += "MDStrip3D GeD_0\nGeD_0.DetectorVolume Wafer\nGeD_0.SensitiveVolume Wafer\nGeD_0.Offset 0.0 0.0\nGeD_0.StripNumber 64 64\n";
   G += "GeD_0.NoiseThreshold 15\nGeD_0.TriggerThreshold 30\nGeD_0.DepthResolution 100 0.02\nGeD_0.DepthResolution 1000 0.02\n";
   G += "GeD_0.EnergyResolution Gaus 100 100 1\nGeD_0.EnergyResolution Gaus 1000 1000 2\nGeD_0.FailureRate 0.0\n\n";
-  G += "Voxel3D ACS_X0_3\nACS_X0_3.DetectorVolume Shield\nACS_X0_3.SensitiveVolume Shield\nACS_X0_3.Offset 0.0 0.0 0.0\nACS_X0_3.VoxelNumber 2 2 2\n";
+  G += "Voxel3D ACS_X0_3\nACS_X0_3.DetectorVolume ACSVolume\nACS_X0_3.SensitiveVolume ACSVolume\nACS_X0_3.Offset 0.0 0.0 0.0\nACS_X0_3.VoxelNumber 2 2 2\n";
   G += "ACS_X0_3.NoiseThreshold 10\nACS_X0_3.TriggerThreshold 20\nACS_X0_3.EnergyResolution Gaus 100 100 5\nACS_X0_3.EnergyResolution Gaus 1000 1000 10\nACS_X0_3.FailureRate 0.0\n\n";
-  G += "Voxel3D ACS_X0_2\nACS_X0_2.DetectorVolume Shield2\nACS_X0_2.SensitiveVolume Shield2\nACS_X0_2.Offset 0.0 0.0 0.0\nACS_X0_2.VoxelNumber 2 2 2\n";
+  G += "Voxel3D ACS_X0_2\nACS_X0_2.DetectorVolume ACSVolume2\nACS_X0_2.SensitiveVolume ACSVolume2\nACS_X0_2.Offset 0.0 0.0 0.0\nACS_X0_2.VoxelNumber 2 2 2\n";
   G += "ACS_X0_2.NoiseThreshold 10\nACS_X0_2.TriggerThreshold 20\nACS_X0_2.EnergyResolution Gaus 100 100 5\nACS_X0_2.EnergyResolution Gaus 1000 1000 10\nACS_X0_2.FailureRate 0.0\n\n";
   G += "Trigger T1\nT1.Veto false\nT1.TriggerByChannel true\nT1.Detector GeD_0 1\n\n";
   G += "Trigger T2\nT2.Veto false\nT2.TriggerByChannel true\nT2.Detector ACS_X0_3 1\n";
@@ -267,7 +267,7 @@ bool UTNModuleDEESMEX::WriteFiles()
 
   // Dead times
   m_DeadtimeFileName = GetTemporaryFileName("deesmex.deadtime.txt");
-  Written = WriteTextFile(m_DeadtimeFileName, "# strip\n1e-6 2e-6 3e-6 4e-6 5e-6\n# shield\n1e-6 5e-6 1e-6 2e-6 0.5e-6\n") && Written;
+  Written = WriteTextFile(m_DeadtimeFileName, "# strip\n1e-6 2e-6 3e-6 4e-6 5e-6\n# ACS\n1e-6 5e-6 1e-6 2e-6 0.5e-6\n") && Written;
 
   return Written;
 }
@@ -368,7 +368,7 @@ bool UTNModuleDEESMEX::TestDefaultConstruction()
   Passed = EvaluateTrue("HasOptionsGUI()", "default", "The module has an options GUI", M.HasOptionsGUI()) && Passed;
   Passed = EvaluateTrue("GetApplyResolutionCalibration()", "default", "The energy resolution is applied by default", M.GetApplyResolutionCalibration()) && Passed;
   Passed = EvaluateTrue("GetApplyTimingResolutionCalibration()", "default", "The timing resolution is applied by default", M.GetApplyTimingResolutionCalibration()) && Passed;
-  Passed = EvaluateTrue("GetEnableShieldVeto()", "default", "The shield veto is enabled by default", M.GetEnableShieldVeto()) && Passed;
+  Passed = EvaluateTrue("GetEnableACSVeto()", "default", "The ACS veto is enabled by default", M.GetEnableACSVeto()) && Passed;
   Passed = EvaluateTrue("GetEnableGuardRingVeto()", "default", "The guard ring veto is enabled by default", M.GetEnableGuardRingVeto()) && Passed;
 
   return Passed;
@@ -457,11 +457,11 @@ bool UTNModuleDEESMEX::TestGettersSetters()
   Passed = Evaluate("SetDeadtimeFileName/GetDeadtimeFileName", "dt.txt", "Returns the set name", M.GetDeadtimeFileName(), MString("dt.txt")) && Passed;
   M.SetApplyResolutionCalibration(false);
   M.SetApplyTimingResolutionCalibration(false);
-  M.SetEnableShieldVeto(false);
+  M.SetEnableACSVeto(false);
   M.SetEnableGuardRingVeto(false);
   Passed = EvaluateFalse("SetApplyResolutionCalibration/GetApplyResolutionCalibration", "false", "Returns false", M.GetApplyResolutionCalibration()) && Passed;
   Passed = EvaluateFalse("SetApplyTimingResolutionCalibration/GetApplyTimingResolutionCalibration", "false", "Returns false", M.GetApplyTimingResolutionCalibration()) && Passed;
-  Passed = EvaluateFalse("SetEnableShieldVeto/GetEnableShieldVeto", "false", "Returns false", M.GetEnableShieldVeto()) && Passed;
+  Passed = EvaluateFalse("SetEnableACSVeto/GetEnableACSVeto", "false", "Returns false", M.GetEnableACSVeto()) && Passed;
   Passed = EvaluateFalse("SetEnableGuardRingVeto/GetEnableGuardRingVeto", "false", "Returns false", M.GetEnableGuardRingVeto()) && Passed;
 
   return Passed;
@@ -487,7 +487,7 @@ bool UTNModuleDEESMEX::TestXmlRoundTrip()
   Writer.SetDeadtimeFileName("/d/dt.txt");
   Writer.SetApplyResolutionCalibration(false);
   Writer.SetApplyTimingResolutionCalibration(false);
-  Writer.SetEnableShieldVeto(false);
+  Writer.SetEnableACSVeto(false);
   Writer.SetEnableGuardRingVeto(false);
   MXmlNode* Node = Writer.CreateXmlConfiguration();
 
@@ -504,9 +504,18 @@ bool UTNModuleDEESMEX::TestXmlRoundTrip()
   Passed = Evaluate("ReadXmlConfiguration()", "DeadtimeFileName", "Survives", Reader.GetDeadtimeFileName(), MString("/d/dt.txt")) && Passed;
   Passed = EvaluateFalse("ReadXmlConfiguration()", "ApplyResolutionCalibration", "Survives", Reader.GetApplyResolutionCalibration()) && Passed;
   Passed = EvaluateFalse("ReadXmlConfiguration()", "ApplyTimingResolutionCalibration", "Survives", Reader.GetApplyTimingResolutionCalibration()) && Passed;
-  Passed = EvaluateFalse("ReadXmlConfiguration()", "EnableShieldVeto", "Survives", Reader.GetEnableShieldVeto()) && Passed;
+  Passed = EvaluateFalse("ReadXmlConfiguration()", "EnableACSVeto", "Survives", Reader.GetEnableACSVeto()) && Passed;
   Passed = EvaluateFalse("ReadXmlConfiguration()", "EnableGuardRingVeto", "Survives", Reader.GetEnableGuardRingVeto()) && Passed;
   delete Node;
+
+  MXmlNode LegacyNode(nullptr, "DEESMEX");
+  new MXmlNode(&LegacyNode, "EnableShieldVeto", false);
+  Reader.SetEnableACSVeto(true);
+  Reader.ReadXmlConfiguration(&LegacyNode);
+  Passed = EvaluateFalse("ReadXmlConfiguration()", "legacy veto option", "Existing configurations still disable the ACS veto", Reader.GetEnableACSVeto()) && Passed;
+  new MXmlNode(&LegacyNode, "EnableACSVeto", true);
+  Reader.ReadXmlConfiguration(&LegacyNode);
+  Passed = EvaluateTrue("ReadXmlConfiguration()", "both veto option names", "The ACS option takes precedence", Reader.GetEnableACSVeto()) && Passed;
 
   return Passed;
 }
@@ -606,7 +615,7 @@ bool UTNModuleDEESMEX::TestGermaniumHit()
   Passed = EvaluateTrue("AnalyzeEvent()", "one GeD hit", "AnalyzeEvent returns true", Result) && Passed;
   Passed = EvaluateTrue("AnalyzeEvent()", "one GeD hit", "The c_DetectorEffectsEngine analysis progress is set", E.HasAnalysisProgress(MAssembly::c_DetectorEffectsEngine)) && Passed;
   Passed = Evaluate("AnalyzeEvent()", "one GeD hit", "The event ID is the simulated ID", E.GetID(), (unsigned long) 1) && Passed;
-  Passed = EvaluateFalse("AnalyzeEvent()", "one GeD hit", "No shield veto", E.GetShieldVeto()) && Passed;
+  Passed = EvaluateFalse("AnalyzeEvent()", "one GeD hit", "No ACS veto", E.GetACSVeto()) && Passed;
   Passed = EvaluateFalse("AnalyzeEvent()", "one GeD hit", "No guard ring veto", E.GetGuardRingVeto()) && Passed;
   Passed = Evaluate("AnalyzeEvent()", "one GeD hit", "Six strip hits are created (main strip and two neighbors per side)", E.GetNStripHits(), 6u) && Passed;
 
@@ -638,7 +647,7 @@ bool UTNModuleDEESMEX::TestGermaniumHit()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool UTNModuleDEESMEX::TestShieldVeto()
+bool UTNModuleDEESMEX::TestACSVeto()
 {
   bool Passed = true;
 
@@ -660,7 +669,7 @@ bool UTNModuleDEESMEX::TestShieldVeto()
   EnableDefaultStreams();
   g_Verbosity = OldVerbosity;
 
-  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and ACS hit", "The shield veto is set", E.GetShieldVeto()) && Passed;
+  Passed = EvaluateTrue("AnalyzeEvent()", "GeD and ACS hit", "The ACS veto is set", E.GetACSVeto()) && Passed;
   Passed = EvaluateTrue("AnalyzeEvent()", "GeD and ACS hit", "The c_DetectorEffectsEngine analysis progress is set", E.HasAnalysisProgress(MAssembly::c_DetectorEffectsEngine)) && Passed;
   Passed = Evaluate("AnalyzeEvent()", "GeD and ACS hit", "No strip hits are created for a vetoed event", E.GetNStripHits(), 0u) && Passed;
 
@@ -669,7 +678,7 @@ bool UTNModuleDEESMEX::TestShieldVeto()
     "SE\nID 2 2\nTI 20.0000005\nHTsim 8;-5.5;0.5;10.5;300.0;0.0;1\n"
     "SE\nID 3 3\nTI 20.0000065\nHTsim 3;0.0625;0.1875;0.0;500.0;0.0;1\n"
     "SE\nID 4 4\nTI 20.000008\nHTsim 3;0.0625;0.1875;0.0;500.0;0.0;1\n");
-  Passed = EvaluateSize("ReadSimEvents()", "shield coincidence", "Three follow-up events are read", Later.size(), 3) && Passed;
+  Passed = EvaluateSize("ReadSimEvents()", "ACS coincidence", "Three follow-up events are read", Later.size(), 3) && Passed;
   for (unsigned int i = 0; i < Later.size(); ++i) {
     MReadOutAssembly FollowUp;
     FollowUp.SetSimulatedEvent(Later[i]);
@@ -679,17 +688,16 @@ bool UTNModuleDEESMEX::TestShieldVeto()
     M.AnalyzeEvent(&FollowUp);
     EnableDefaultStreams();
     g_Verbosity = OldVerbosity;
-    Passed = Evaluate("GetShieldVeto()", i, "Coincident hits extend the veto, which then expires", FollowUp.GetShieldVeto(), i < 2) && Passed;
+    Passed = Evaluate("GetACSVeto()", i, "Coincident hits extend the veto, which then expires", FollowUp.GetACSVeto(), i < 2) && Passed;
     if (i == 2) Passed = EvaluateTrue("AnalyzeEvent()", "after the extended veto", "Strip processing resumes", FollowUp.GetNStripHits() > 0) && Passed;
   }
 
-  // With the shield veto disabled the GeD hit is processed
   vector<MSimEvent*> Sim2 = ReadSimEvents("SE\nID 1 1\nTI 20.0\nHTsim 3;0.0625;0.1875;0.0;500.0;0.0;1\nHTsim 8;0.5;0.5;10.5;300.0;0.0;1\n");
   Passed = EvaluateSize("MFileEventsSim::GetNextEvent()", "GeD and ACS hit", "One simulated event is read for the disabled-veto case", Sim2.size(), 1) && Passed;
   if (Sim2.size() == 1) {
     MModuleDEESMEX N;
     Configure(N);
-    N.SetEnableShieldVeto(false);
+    N.SetEnableACSVeto(false);
     g_Verbosity = c_Quiet;
     DisableDefaultStreams();
     bool InitN = N.Initialize();
@@ -698,9 +706,9 @@ bool UTNModuleDEESMEX::TestShieldVeto()
     if (InitN == true) N.AnalyzeEvent(&F);
     EnableDefaultStreams();
     g_Verbosity = OldVerbosity;
-    Passed = EvaluateFalse("AnalyzeEvent()", "shield veto disabled", "The shield veto is not set", F.GetShieldVeto()) && Passed;
-    Passed = EvaluateTrue("AnalyzeEvent()", "shield veto disabled", "Strip hits are created", F.GetNStripHits() > 0) && Passed;
-    Passed = Evaluate("AnalyzeEvent()", "shield veto disabled", "The ACS hit is converted into a crystal hit", F.GetNCrystalHits(), 1u) && Passed;
+    Passed = EvaluateFalse("AnalyzeEvent()", "ACS veto disabled", "The ACS veto is not set", F.GetACSVeto()) && Passed;
+    Passed = EvaluateTrue("AnalyzeEvent()", "ACS veto disabled", "Strip hits are created", F.GetNStripHits() > 0) && Passed;
+    Passed = Evaluate("AnalyzeEvent()", "ACS veto disabled", "The ACS hit is converted into a crystal hit", F.GetNCrystalHits(), 1u) && Passed;
     if (F.GetNCrystalHits() == 1) {
       // The energy is smeared by the ACS energy correction, but the ADC value follows from the corrected energy
       // with the coefficients of X0 crystal 3, ADC = A*E^2 + B*E + C; the ADC value is an integer, thus the tolerance of 1
@@ -709,7 +717,7 @@ bool UTNModuleDEESMEX::TestShieldVeto()
       const double B = 8.0;
       const double C = 1600.0;
       const double CorrectedEnergy = CH->GetEnergy();
-      Passed = EvaluateNear("AnalyzeEvent()", "shield veto disabled", "The ADC value of the crystal hit follows from the coefficients of X0 crystal 3 in the ACS calibration file", CH->GetADCUnits(), A * CorrectedEnergy * CorrectedEnergy + B * CorrectedEnergy + C, 1.0) && Passed;
+      Passed = EvaluateNear("AnalyzeEvent()", "ACS veto disabled", "The ADC value of the crystal hit follows from the coefficients of X0 crystal 3 in the ACS calibration file", CH->GetADCUnits(), A * CorrectedEnergy * CorrectedEnergy + B * CorrectedEnergy + C, 1.0) && Passed;
     }
     if (InitN == true) N.Finalize();
   }

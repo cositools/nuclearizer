@@ -69,7 +69,7 @@ struct MDEECrystalHit {
   //! The list of origin IDs form the simulation
   list<int> m_SimulatedOrigins; // original: m_Origins
 
-  // The shield data - which can be in process of being created
+  // The ACS data - which can be in process of being created
 
   //! The read-out element on voxel level: detector ID, crystal ID and voxel IDs
   //! (becomes crystal-only after the voxels of the same crystal are merged in MSubModuleACSEnergyCorrection)

@@ -1,5 +1,5 @@
 /*
- * MSubModuleShieldTrigger.cxx
+ * MSubModuleACSTrigger.cxx
  *
  *
  * Copyright (C) by Andreas Zoglauer, Parshad Patel.
@@ -18,13 +18,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-// MSubModuleShieldTrigger
+// MSubModuleACSTrigger
 //
 ////////////////////////////////////////////////////////////////////////////////
 
 
 // Include the header:
-#include "MSubModuleShieldTrigger.h"
+#include "MSubModuleACSTrigger.h"
 
 // Standard libs:
 #include <algorithm>
@@ -41,57 +41,57 @@
 
 
 #ifdef ___CLING___
-ClassImp(MSubModuleShieldTrigger)
+ClassImp(MSubModuleACSTrigger)
 #endif
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MSubModuleShieldTrigger::MSubModuleShieldTrigger() : MSubModule()
+MSubModuleACSTrigger::MSubModuleACSTrigger() : MSubModule()
 {
-  // Construct an instance of MSubModuleShieldTrigger
+  // Construct an instance of MSubModuleACSTrigger
 
-  m_Name = "DEE shield trigger module";
+  m_Name = "DEE ACS trigger module";
 
   m_EventTime = 0.0;
-  m_HasShieldVeto = false;
-  m_IsShieldDead = false;
-  m_ShieldVetoTime = 0.0;
-  m_ShieldVetoWindowDelta = 0.0;
+  m_HasACSVeto = false;
+  m_IsACSDead = false;
+  m_ACSVetoTime = 0.0;
+  m_ACSVetoWindowDelta = 0.0;
   m_DeadTimeEnd = MTime(0.0);
 
-  // Initialize shield parameters with default values
-  m_ShieldThreshold = -1.0; // Need to change this value at some point
+  // Initialize ACS parameters with default values
+  m_ACSThreshold = -1.0; // Need to change this value at some point
   
-  m_NumShieldHitCounts = 0;
+  m_NumACSHitCounts = 0;
   m_NumBGOHitsErased = 0;
 
   m_FirstTime = std::numeric_limits<double>::max();
   m_LastTime = 0.0;
 
   // Initialize vectors
-  m_ShieldLastHitTime = vector<double>(nShieldPanels, -10.0);
-  m_ShieldDeadtime = vector<double>(nShieldPanels, 0.0);
-  m_TotalShieldDeadtime = vector<double>(nShieldPanels, 0.0);
-  m_ShieldHitCrystalID = vector<vector<int>>(nShieldPanels);
-  m_DetectorsHitForShieldVeto = vector<int>(nDets, 0);
+  m_ACSLastHitTime = vector<double>(nACSPanels, -10.0);
+  m_ACSDeadtime = vector<double>(nACSPanels, 0.0);
+  m_TotalACSDeadtime = vector<double>(nACSPanels, 0.0);
+  m_ACSHitCrystalID = vector<vector<int>>(nACSPanels);
+  m_DetectorsHitForACSVeto = vector<int>(nDets, 0);
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MSubModuleShieldTrigger::~MSubModuleShieldTrigger()
+MSubModuleACSTrigger::~MSubModuleACSTrigger()
 {
-  // Delete this instance of MSubModuleShieldTrigger
+  // Delete this instance of MSubModuleACSTrigger
 }
 
 
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldTrigger::Initialize()
+bool MSubModuleACSTrigger::Initialize()
 {
   // Initialize the module
 
@@ -106,11 +106,11 @@ bool MSubModuleShieldTrigger::Initialize()
   }
 
   // A new run must not inherit a previous run's windows or statistics.
-  m_ShieldLastHitTime.assign(nShieldPanels, -10.0);
-  m_ShieldDeadtime.assign(nShieldPanels, 0.0);
-  m_ShieldHitCrystalID.assign(nShieldPanels, vector<int>());
-  m_TotalShieldDeadtime.assign(nShieldPanels, 0.0);
-  m_NumShieldHitCounts = 0;
+  m_ACSLastHitTime.assign(nACSPanels, -10.0);
+  m_ACSDeadtime.assign(nACSPanels, 0.0);
+  m_ACSHitCrystalID.assign(nACSPanels, vector<int>());
+  m_TotalACSDeadtime.assign(nACSPanels, 0.0);
+  m_NumACSHitCounts = 0;
   m_NumBGOHitsErased = 0;
   m_FirstTime = std::numeric_limits<double>::max();
   m_LastTime = 0.0;
@@ -124,16 +124,16 @@ bool MSubModuleShieldTrigger::Initialize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleShieldTrigger::Clear()
+void MSubModuleACSTrigger::Clear()
 {
   // Clear for the next event
 
-  m_HasShieldVeto = false;
-  m_IsShieldDead = false;
-  m_ShieldVetoTime = 0.0;
+  m_HasACSVeto = false;
+  m_IsACSDead = false;
+  m_ACSVetoTime = 0.0;
   // Keep panel windows and their accepted channels until they expire.
   
-  m_DetectorsHitForShieldVeto = vector<int>(nDets, 0);
+  m_DetectorsHitForACSVeto = vector<int>(nDets, 0);
 
   MSubModule::Clear();
 }
@@ -142,9 +142,9 @@ void MSubModuleShieldTrigger::Clear()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-double MSubModuleShieldTrigger::CalculateASICDeadtime(vector<int> CrystalIDs)
+double MSubModuleACSTrigger::CalculateASICDeadtime(vector<int> CrystalIDs)
 {
-  // Calculate deadtime for shield ASICs
+  // Calculate deadtime for ACS ASICs
   double deadtime = 0;
   int countUnique = 0;
 
@@ -159,10 +159,10 @@ double MSubModuleShieldTrigger::CalculateASICDeadtime(vector<int> CrystalIDs)
 
   // Count the number of unique channels read out (2 for each hit in the BGO)
   countUnique = BGOCrystalsSet.size() * 2;
-  deadtime = m_ShieldDelayBefore + (m_ASICDeadTimePerChannel * countUnique) + m_ShieldDelayAfter;
+  deadtime = m_ACSDelayBefore + (m_ASICDeadTimePerChannel * countUnique) + m_ACSDelayAfter;
   
-  if (deadtime < m_ShieldPulseDuration) {
-    deadtime = m_ShieldPulseDuration;
+  if (deadtime < m_ACSPulseDuration) {
+    deadtime = m_ACSPulseDuration;
   }
 
   return deadtime;
@@ -171,64 +171,64 @@ double MSubModuleShieldTrigger::CalculateASICDeadtime(vector<int> CrystalIDs)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
+bool MSubModuleACSTrigger::ProcessACSHits(MReadOutAssembly* Event)
 {
-  // Process shield crystal hits and update shield deadtime state
+  // Process ACS crystal hits and update ACS deadtime state
 
   // // Track which GeD detectors got hit (for later deadtime update)
   // list<MDEEStripHit>& LVHits = Event->GetDEEStripHitLVListReference();
   // for (const MDEEStripHit& Hit : LVHits) {
   //   int DetID = Hit.m_ROE.GetDetectorID();
   //   if (DetID >= 0 && DetID < nDets) {
-  //     m_DetectorsHitForShieldVeto[DetID] = 1;
+  //     m_DetectorsHitForACSVeto[DetID] = 1;
   //   }
   // }
 
-  // Process shield crystal hits
+  // Process ACS crystal hits
   list<MDEECrystalHit>& CrystalHits = Event->GetDEECrystalHitListReference();
   
   for (auto Hit = CrystalHits.begin(); Hit != CrystalHits.end(); ) {
     MDEECrystalHit& CHit = *Hit;
-    m_NumShieldHitCounts += 1;
+    m_NumACSHitCounts += 1;
     
     MString DetectorID = CHit.m_DetectorID;
     int CrystalID = CHit.m_CrystalID;
     double energy = CHit.m_Energy;
 
-    if (energy > m_ShieldThreshold) {
+    if (energy > m_ACSThreshold) {
       // Find which panel group this detector belongs to
-      int ShieldDetGroup = -1;
+      int ACSDetGroup = -1;
       int ReadoutCrystalID = CrystalID;
 
       if (DetectorID == "X0" || (DetectorID == "D0" && CrystalID == 0)) {
-        ShieldDetGroup = 0;
+        ACSDetGroup = 0;
         // D0-0 is the fourth crystal on the X0 electronics.
         if (DetectorID == "D0") ReadoutCrystalID = 3;
       }
       else if (DetectorID == "X1" || (DetectorID == "D1" && CrystalID == 0)) {
-        ShieldDetGroup = 1;
+        ACSDetGroup = 1;
         // D1-0 is the fourth crystal on the X1 electronics.
         if (DetectorID == "D1") ReadoutCrystalID = 3;
       }
       else if (DetectorID == "Y0" || (DetectorID == "Z0" && CrystalID == 4)) {
-        ShieldDetGroup = 2;
+        ACSDetGroup = 2;
         if (DetectorID == "Z0") ReadoutCrystalID = 3;
       }
       else if (DetectorID == "Y1" || (DetectorID == "Z1" && CrystalID == 0)) {
-        ShieldDetGroup = 3;
+        ACSDetGroup = 3;
         // Y1-0 and Z1-0 are distinct crystals on this group's electronics.
         if (DetectorID == "Z1") ReadoutCrystalID = 3;
       }
       else if (DetectorID == "Z0" && CrystalID >= 0 && CrystalID <= 3) {
-        ShieldDetGroup = 4;
+        ACSDetGroup = 4;
       }
       else if (DetectorID == "Z1" && CrystalID >= 1 && CrystalID <= 4) {
-        ShieldDetGroup = 5;
+        ACSDetGroup = 5;
         ReadoutCrystalID = CrystalID - 1;
       }
       else {
         if (g_Verbosity >= c_Warning) {
-          cout << m_Name << ": Warning - shield detector " << DetectorID 
+          cout << m_Name << ": Warning - ACS detector " << DetectorID 
                 << " not found in any panel group" << endl;
         }
         ++Hit;
@@ -236,28 +236,28 @@ bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
       }
 
       // Check deadtime conditions
-      if (m_ShieldHitCrystalID[ShieldDetGroup].empty() == true ||
-          m_EventTime > (m_ShieldLastHitTime[ShieldDetGroup] + m_ShieldDeadtime[ShieldDetGroup])) {
+      if (m_ACSHitCrystalID[ACSDetGroup].empty() == true ||
+          m_EventTime > (m_ACSLastHitTime[ACSDetGroup] + m_ACSDeadtime[ACSDetGroup])) {
         // Event occurred after deadtime - start new veto window
-        m_ShieldHitCrystalID[ShieldDetGroup].clear();
-        m_ShieldLastHitTime[ShieldDetGroup] = m_EventTime;
-        m_ShieldHitCrystalID[ShieldDetGroup].push_back(ReadoutCrystalID);
-        m_TotalShieldDeadtime[ShieldDetGroup] += m_ShieldDeadtime[ShieldDetGroup];
+        m_ACSHitCrystalID[ACSDetGroup].clear();
+        m_ACSLastHitTime[ACSDetGroup] = m_EventTime;
+        m_ACSHitCrystalID[ACSDetGroup].push_back(ReadoutCrystalID);
+        m_TotalACSDeadtime[ACSDetGroup] += m_ACSDeadtime[ACSDetGroup];
       }
-      else if (m_EventTime <= (m_ShieldLastHitTime[ShieldDetGroup] + m_ShieldDelayBefore)) {
+      else if (m_EventTime <= (m_ACSLastHitTime[ACSDetGroup] + m_ACSDelayBefore)) {
         // Event occurred within coincidence window - add to existing veto
-        m_ShieldHitCrystalID[ShieldDetGroup].push_back(ReadoutCrystalID);
+        m_ACSHitCrystalID[ACSDetGroup].push_back(ReadoutCrystalID);
       }
       else {
         // Event occurred within deadtime
-        m_IsShieldDead = true;
+        m_IsACSDead = true;
         m_NumBGOHitsErased += 1;
         Hit = CrystalHits.erase(Hit);
         continue;
       }
 
       // Update immediately: subsequent hits can extend this same window.
-      m_ShieldDeadtime[ShieldDetGroup] = CalculateASICDeadtime(m_ShieldHitCrystalID[ShieldDetGroup]);
+      m_ACSDeadtime[ACSDetGroup] = CalculateASICDeadtime(m_ACSHitCrystalID[ACSDetGroup]);
     }
     ++Hit;
   }
@@ -269,14 +269,14 @@ bool MSubModuleShieldTrigger::ProcessShieldHits(MReadOutAssembly* Event)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldTrigger::ParseDeadtimeFile()
+bool MSubModuleACSTrigger::ParseDeadtimeFile()
 {
   // Read in deadtime parameters file
   // Format:
   //   Row 1: strip trigger header
   //   Row 2: strip trigger parameters
-  //   Row 3: shield trigger header
-  //   Row 4: shield trigger parameters
+  //   Row 3: ACS trigger header
+  //   Row 4: ACS trigger parameters
 
   MParser Parser;
   if (Parser.Open(m_DeadtimeFileName) == false) {
@@ -289,24 +289,24 @@ bool MSubModuleShieldTrigger::ParseDeadtimeFile()
     return false;
   }
 
-  MTokenizer* ShieldTokenizer = Parser.GetTokenizerAt(3);
-  if (ShieldTokenizer->GetNTokens() != 5) {
-    if (g_Verbosity >= c_Error) cout << m_Name << ": Shield deadtime row must contain exactly 5 values" << endl;
+  MTokenizer* ACSTokenizer = Parser.GetTokenizerAt(3);
+  if (ACSTokenizer->GetNTokens() != 5) {
+    if (g_Verbosity >= c_Error) cout << m_Name << ": ACS deadtime row must contain exactly 5 values" << endl;
     return false;
   }
 
   for (unsigned int i = 0; i < 5; ++i) {
-    if (ShieldTokenizer->GetTokenAtAsString(i).IsNumber() == false) {
-      if (g_Verbosity >= c_Error) cout << m_Name << ": Shield deadtime value " << i + 1 << " must be a valid number" << endl;
+    if (ACSTokenizer->GetTokenAtAsString(i).IsNumber() == false) {
+      if (g_Verbosity >= c_Error) cout << m_Name << ": ACS deadtime value " << i + 1 << " must be a valid number" << endl;
       return false;
     }
   }
 
-  m_ASICDeadTimePerChannel = ShieldTokenizer->GetTokenAtAsDouble(0);
-  m_ShieldPulseDuration = ShieldTokenizer->GetTokenAtAsDouble(1);
-  m_ShieldDelayBefore = ShieldTokenizer->GetTokenAtAsDouble(2);
-  m_ShieldDelayAfter = ShieldTokenizer->GetTokenAtAsDouble(3);
-  m_ShieldVetoWindowDelta = ShieldTokenizer->GetTokenAtAsDouble(4);
+  m_ASICDeadTimePerChannel = ACSTokenizer->GetTokenAtAsDouble(0);
+  m_ACSPulseDuration = ACSTokenizer->GetTokenAtAsDouble(1);
+  m_ACSDelayBefore = ACSTokenizer->GetTokenAtAsDouble(2);
+  m_ACSDelayAfter = ACSTokenizer->GetTokenAtAsDouble(3);
+  m_ACSVetoWindowDelta = ACSTokenizer->GetTokenAtAsDouble(4);
 
   return true;
 }
@@ -315,46 +315,46 @@ bool MSubModuleShieldTrigger::ParseDeadtimeFile()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldTrigger::AnalyzeEvent(MReadOutAssembly* Event)
+bool MSubModuleACSTrigger::AnalyzeEvent(MReadOutAssembly* Event)
 {
-  // Main data analysis routine for shield trigger and veto
+  // Main data analysis routine for ACS trigger and veto
 
-  m_HasShieldVeto = false;
-  m_IsShieldDead = false;
-  m_ShieldVetoTime = 0.0;
+  m_HasACSVeto = false;
+  m_IsACSDead = false;
+  m_ACSVetoTime = 0.0;
 
   m_EventTime = Event->GetTimeUTC().GetAsSeconds();
 
   // Retain a panel's channels through its complete readout and veto window.
   // Once expired, account for its dead time exactly once and discard its state.
-  for (int group = 0; group < nShieldPanels; ++group) {
-    if (m_ShieldHitCrystalID[group].empty() == false &&
-        m_EventTime > m_ShieldLastHitTime[group] + m_ShieldDeadtime[group] +
-          std::max(0.0, m_ShieldVetoWindowDelta)) {
-      m_TotalShieldDeadtime[group] += m_ShieldDeadtime[group];
-      m_ShieldHitCrystalID[group].clear();
-      m_ShieldDeadtime[group] = 0.0;
-      m_ShieldLastHitTime[group] = -10.0;
+  for (int group = 0; group < nACSPanels; ++group) {
+    if (m_ACSHitCrystalID[group].empty() == false &&
+        m_EventTime > m_ACSLastHitTime[group] + m_ACSDeadtime[group] +
+          std::max(0.0, m_ACSVetoWindowDelta)) {
+      m_TotalACSDeadtime[group] += m_ACSDeadtime[group];
+      m_ACSHitCrystalID[group].clear();
+      m_ACSDeadtime[group] = 0.0;
+      m_ACSLastHitTime[group] = -10.0;
     }
   }
 
-  ProcessShieldHits(Event);
+  ProcessACSHits(Event);
 
   // The global veto lasts until the latest active panel window ends. Keep each
   // duration paired with its own start, including any coincident-hit extension.
   double maxDeadTimeEnd = 0.0;
   double maxVetoEnd = -std::numeric_limits<double>::infinity();
-  for (int group = 0; group < nShieldPanels; ++group) {
-    if (m_ShieldHitCrystalID[group].empty() == true) continue;
+  for (int group = 0; group < nACSPanels; ++group) {
+    if (m_ACSHitCrystalID[group].empty() == true) continue;
 
-    double DeadTimeEnd = m_ShieldLastHitTime[group] + m_ShieldDeadtime[group];
+    double DeadTimeEnd = m_ACSLastHitTime[group] + m_ACSDeadtime[group];
     maxDeadTimeEnd = std::max(maxDeadTimeEnd, DeadTimeEnd);
-    double VetoEnd = DeadTimeEnd + m_ShieldVetoWindowDelta;
-    if (m_EventTime >= m_ShieldLastHitTime[group] && m_EventTime <= VetoEnd &&
+    double VetoEnd = DeadTimeEnd + m_ACSVetoWindowDelta;
+    if (m_EventTime >= m_ACSLastHitTime[group] && m_EventTime <= VetoEnd &&
         VetoEnd > maxVetoEnd) {
       maxVetoEnd = VetoEnd;
-      m_ShieldVetoTime = m_ShieldLastHitTime[group];
-      m_HasShieldVeto = true;
+      m_ACSVetoTime = m_ACSLastHitTime[group];
+      m_HasACSVeto = true;
     }
   }
   m_DeadTimeEnd = MTime(maxDeadTimeEnd);
@@ -373,14 +373,14 @@ bool MSubModuleShieldTrigger::AnalyzeEvent(MReadOutAssembly* Event)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleShieldTrigger::Finalize()
+void MSubModuleACSTrigger::Finalize()
 {
   // Finalize the analysis - do all cleanup
 
-  // Print shield trigger module diagnostics
+  // Print ACS trigger module diagnostics
   if (g_Verbosity >= c_Info) {
     cout << "###################" << endl
-        << "SHIELD TRIGGER MODULE STATISTICS" << endl
+        << "ACS TRIGGER MODULE STATISTICS" << endl
         << "###################" << endl;
     
     double simTime = m_LastTime - m_FirstTime;
@@ -388,12 +388,12 @@ void MSubModuleShieldTrigger::Finalize()
       cout << "Simulation time: " << simTime << " seconds" << endl;
     }
     
-    cout << "Total BGO hits before BGO deadtime: " << m_NumShieldHitCounts << endl;
+    cout << "Total BGO hits before BGO deadtime: " << m_NumACSHitCounts << endl;
     
-    for (int i = 0; i < nShieldPanels; i++) {
-      cout << "Shield Panel " << i << " dead time: " << m_TotalShieldDeadtime[i] << " seconds" << endl;
+    for (int i = 0; i < nACSPanels; i++) {
+      cout << "ACS Panel " << i << " dead time: " << m_TotalACSDeadtime[i] << " seconds" << endl;
       if (simTime > 0) {
-        double liveFraction = 1.0 - (m_TotalShieldDeadtime[i] / simTime);
+        double liveFraction = 1.0 - (m_TotalACSDeadtime[i] / simTime);
         cout << "  Livetime fraction: " << liveFraction << endl;
       }
     }
@@ -401,8 +401,8 @@ void MSubModuleShieldTrigger::Finalize()
     cout << "BGO hits erased due to BGO being dead: " << m_NumBGOHitsErased << endl;
     
     if (simTime > 0) {
-      double rateAfterDT = (m_NumShieldHitCounts - m_NumBGOHitsErased) / simTime;
-      cout << "Shield rate after deadtime: " << rateAfterDT << " cps" << endl;
+      double rateAfterDT = (m_NumACSHitCounts - m_NumBGOHitsErased) / simTime;
+      cout << "ACS rate after deadtime: " << rateAfterDT << " cps" << endl;
     }
   }
 
@@ -413,7 +413,7 @@ void MSubModuleShieldTrigger::Finalize()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-bool MSubModuleShieldTrigger::ReadXmlConfiguration(MXmlNode* Node)
+bool MSubModuleACSTrigger::ReadXmlConfiguration(MXmlNode* Node)
 {
   //! Read the configuration data from an XML node
 
@@ -424,7 +424,7 @@ bool MSubModuleShieldTrigger::ReadXmlConfiguration(MXmlNode* Node)
 ////////////////////////////////////////////////////////////////////////////////
 
 
-MXmlNode* MSubModuleShieldTrigger::CreateXmlConfiguration(MXmlNode* Node)
+MXmlNode* MSubModuleACSTrigger::CreateXmlConfiguration(MXmlNode* Node)
 {
   //! Create an XML node tree from the configuration
   
@@ -432,5 +432,5 @@ MXmlNode* MSubModuleShieldTrigger::CreateXmlConfiguration(MXmlNode* Node)
 }
 
 
-// MSubModuleShieldTrigger.cxx: the end...
+// MSubModuleACSTrigger.cxx: the end...
 ////////////////////////////////////////////////////////////////////////////////

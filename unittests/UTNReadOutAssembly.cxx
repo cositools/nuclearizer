@@ -126,7 +126,7 @@ bool UTNReadOutAssembly::TestDefaultConstruction()
   // Note: Clear() explicitly sets m_Trigger = true (not false)
   Passed = EvaluateTrue("GetTrigger()", "true after Clear", "GetTrigger() returns true after Clear()", R.GetTrigger()) && Passed;
   Passed = EvaluateFalse("GetGuardRingVeto()", "default false", "GetGuardRingVeto() returns false after construction", R.GetGuardRingVeto()) && Passed;
-  Passed = EvaluateFalse("GetShieldVeto()", "default false", "GetShieldVeto() returns false after construction", R.GetShieldVeto()) && Passed;
+  Passed = EvaluateFalse("GetACSVeto()", "default false", "GetACSVeto() returns false after construction", R.GetACSVeto()) && Passed;
 
   // Error / quality flags
   Passed = EvaluateFalse("HasEnergyCalibrationError()", "default false", "HasEnergyCalibrationError() returns false after construction", R.HasEnergyCalibrationError()) && Passed;
@@ -181,11 +181,16 @@ bool UTNReadOutAssembly::TestGettersSetters()
   R.SetGuardRingVeto(false);
   Passed = EvaluateFalse("SetGuardRingVeto/GetGuardRingVeto", "representative false", "GetGuardRingVeto() returns false after SetGuardRingVeto(false)", R.GetGuardRingVeto()) && Passed;
 
-  // ShieldVeto
-  R.SetShieldVeto(true);
-  Passed = EvaluateTrue("SetShieldVeto/GetShieldVeto", "representative true", "GetShieldVeto() returns true after SetShieldVeto(true)", R.GetShieldVeto()) && Passed;
-  R.SetShieldVeto(false);
-  Passed = EvaluateFalse("SetShieldVeto/GetShieldVeto", "representative false", "GetShieldVeto() returns false after SetShieldVeto(false)", R.GetShieldVeto()) && Passed;
+  // ACSVeto
+  R.SetACSVeto(true);
+  Passed = EvaluateTrue("SetACSVeto/GetACSVeto", "representative true", "GetACSVeto() returns true after SetACSVeto(true)", R.GetACSVeto()) && Passed;
+  R.SetACSVeto(false);
+  Passed = EvaluateFalse("SetACSVeto/GetACSVeto", "representative false", "GetACSVeto() returns false after SetACSVeto(false)", R.GetACSVeto()) && Passed;
+
+  R.SetShieldVeto();
+  Passed = EvaluateTrue("SetShieldVeto()", "forward compatibility", "The legacy setter updates the ACS flag", R.GetACSVeto()) && Passed;
+  R.SetACSVeto(false);
+  Passed = EvaluateFalse("GetShieldVeto()", "forward compatibility", "The legacy getter reads the ACS flag", R.GetShieldVeto()) && Passed;
 
   // Trigger
   R.SetTrigger(false);
@@ -524,9 +529,9 @@ bool UTNReadOutAssembly::TestEventFlags()
   Passed = EvaluateTrue("IsGood()", "GuardRingVeto does not affect IsGood", "IsGood() returns true when only GuardRingVeto is set", R.IsGood()) && Passed;
   R.Clear();
 
-  R.SetShieldVeto(true);
-  Passed = EvaluateTrue("IsVeto()", "after ShieldVeto", "IsVeto() returns true after SetShieldVeto(true)", R.IsVeto()) && Passed;
-  Passed = EvaluateTrue("IsGood()", "ShieldVeto does not affect IsGood", "IsGood() returns true when only ShieldVeto is set", R.IsGood()) && Passed;
+  R.SetACSVeto(true);
+  Passed = EvaluateTrue("IsVeto()", "after ACSVeto", "IsVeto() returns true after SetACSVeto(true)", R.IsVeto()) && Passed;
+  Passed = EvaluateTrue("IsGood()", "ACSVeto does not affect IsGood", "IsGood() returns true when only ACSVeto is set", R.IsGood()) && Passed;
   R.Clear();
 
   // Quality flags do not affect IsGood
@@ -576,7 +581,7 @@ bool UTNReadOutAssembly::TestClearOwnership()
   R.SetSimAspectInfo(true);
 
   R.SetGuardRingVeto(true);
-  R.SetShieldVeto(true);
+  R.SetACSVeto(true);
   R.SetTrigger(false);
 
   // Add objects owned by the ROA
@@ -630,7 +635,7 @@ bool UTNReadOutAssembly::TestClearOwnership()
   R.SetSimAspectInfo(false);
 
   Passed = EvaluateFalse("GetGuardRingVeto()", "after Clear", "GetGuardRingVeto() returns false after Clear()", R.GetGuardRingVeto()) && Passed;
-  Passed = EvaluateFalse("GetShieldVeto()", "after Clear", "GetShieldVeto() returns false after Clear()", R.GetShieldVeto()) && Passed;
+  Passed = EvaluateFalse("GetACSVeto()", "after Clear", "GetACSVeto() returns false after Clear()", R.GetACSVeto()) && Passed;
   Passed = EvaluateTrue("GetTrigger()", "after Clear", "GetTrigger() returns true after Clear()", R.GetTrigger()) && Passed;
   Passed = EvaluateFalse("InDetector()", "after Clear", "InDetector(3) returns false after Clear()", R.InDetector(3)) && Passed;
 
@@ -1246,7 +1251,7 @@ bool UTNReadOutAssembly::TestStreamRoa()
     R.SetDepthCalibrationError();
     R.SetEventReconstructionError();
     R.SetGuardRingVeto(true);
-    R.SetShieldVeto(true);
+    R.SetACSVeto(true);
     R.SetStripHitBelowThreshold_QualityFlag();
     R.SetStripPairing_QualityFlag();
     R.SetUnknownDetector_QualityFlag("Strip hits removed from unknown detector ID 5");
@@ -1261,7 +1266,7 @@ bool UTNReadOutAssembly::TestStreamRoa()
     Passed = EvaluateTrue("StreamBDFlags()", "BD DepthCalibrationError line", "StreamBDFlags() emits 'BD DepthCalibrationError' when that flag is set", S.Contains("BD DepthCalibrationError")) && Passed;
     Passed = EvaluateTrue("StreamBDFlags()", "BD EventReconstructionError line", "StreamBDFlags() emits 'BD EventReconstructionError' when that flag is set", S.Contains("BD EventReconstructionError")) && Passed;
     Passed = EvaluateTrue("StreamBDFlags()", "BD GR Veto line", "StreamBDFlags() emits 'BD GR Veto' when GuardRingVeto is set", S.Contains("BD GR Veto")) && Passed;
-    Passed = EvaluateTrue("StreamBDFlags()", "BD Shield Veto line", "StreamBDFlags() emits 'BD Shield Veto' when ShieldVeto is set", S.Contains("BD Shield Veto")) && Passed;
+    Passed = EvaluateTrue("StreamBDFlags()", "BD Shield Veto line", "StreamBDFlags() emits 'BD Shield Veto' when ACSVeto is set", S.Contains("BD Shield Veto")) && Passed;
     Passed = EvaluateTrue("StreamBDFlags()", "QA StripHitBelowThreshold line", "StreamBDFlags() emits 'QA StripHitBelowThreshold' when that flag is set", S.Contains("QA StripHitBelowThreshold")) && Passed;
     Passed = EvaluateTrue("StreamBDFlags()", "QA StripPairing line", "StreamBDFlags() emits 'QA StripPairing' when that flag is set", S.Contains("QA StripPairing")) && Passed;
     Passed = EvaluateTrue("StreamBDFlags()", "QA UnknownDetector line", "StreamBDFlags() emits 'QA UnknownDetector' with its text when that flag is set", S.Contains("QA UnknownDetector (Strip hits removed from unknown detector ID 5)")) && Passed;
@@ -1323,7 +1328,7 @@ bool UTNReadOutAssembly::TestParseBDFlags()
   Written.SetUnknownDetector_QualityFlag("Strip hits removed from unknown detector ID 5");
   Written.SetUnknownDetector_QualityFlag("Strip hits removed from unknown detector ID 9");
   Written.SetGuardRingVeto();
-  Written.SetShieldVeto();
+  Written.SetACSVeto();
   Written.SetStripPairingReducedChiSquare(1.5);
   Written.SetStripPairingReducedChiSquare(2.25);
 
@@ -1352,8 +1357,13 @@ bool UTNReadOutAssembly::TestParseBDFlags()
   MReadOutAssembly Veto;
   Passed = EvaluateTrue("ParseBDFlags()", "BD GR Veto", "The guard ring veto line is recognized", Veto.ParseBDFlags("BD GR Veto")) && Passed;
   Passed = EvaluateTrue("ParseBDFlags()", "BD GR Veto", "The guard ring veto is set", Veto.GetGuardRingVeto()) && Passed;
-  Passed = EvaluateFalse("ParseBDFlags()", "BD GR Veto", "The shield veto is not set", Veto.GetShieldVeto()) && Passed;
+  Passed = EvaluateFalse("ParseBDFlags()", "BD GR Veto", "The ACS veto is not set", Veto.GetACSVeto()) && Passed;
   Passed = EvaluateTrue("ParseBDFlags()", "BD GR Veto", "A vetoed event is still good", Veto.IsGood()) && Passed;
+
+  for (const MString& Line : { MString("BD ACS Veto"), MString("BD Shield Veto") }) {
+    MReadOutAssembly ACS;
+    Passed = EvaluateTrue("ParseBDFlags()", Line, "Both veto spellings set the ACS flag", ACS.ParseBDFlags(Line) && ACS.GetACSVeto()) && Passed;
+  }
 
   MReadOutAssembly NoHits;
   Passed = EvaluateTrue("ParseBDFlags()", "BD No hits", "The line written for events without hits is recognized", NoHits.ParseBDFlags("BD No hits")) && Passed;

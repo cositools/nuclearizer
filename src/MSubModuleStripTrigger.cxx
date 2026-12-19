@@ -155,22 +155,22 @@ void MSubModuleStripTrigger::Clear()
 ////////////////////////////////////////////////////////////////////////////////
 
 
-void MSubModuleStripTrigger::ApplyFastClearDeadtime(const MTime& ShieldVetoTime)
+void MSubModuleStripTrigger::ApplyFastClearDeadtime(const MTime& ACSVetoTime)
 {
-  // Apply GeD deadtime cause by shield hard veto
+  // Apply GeD deadtime cause by ACS hard veto
 
-  double Start = ShieldVetoTime.GetAsSeconds();
-  MTime End = ShieldVetoTime;
+  double Start = ACSVetoTime.GetAsSeconds();
+  MTime End = ACSVetoTime;
   End += MTime(m_FastClearDeadTime);
 
-  // A shield veto interrupts any pending strip readout at the veto time.
+  // An ACS veto interrupts any pending strip readout at the veto time.
   if (m_StripsCurrentDeadtime > 0.0) {
     double ReadoutEnd = m_ASICLastHitTime + m_StripsCurrentDeadtime;
     m_StripsTotalDeadtime += std::max(0.0, std::min(Start, ReadoutEnd) - m_ASICLastHitTime);
   }
 
   // Repeated or overlapping vetoes add only time not already counted.
-  MTime UncountedStart = std::max(ShieldVetoTime, m_FastClearDeadTimeEnd);
+  MTime UncountedStart = std::max(ACSVetoTime, m_FastClearDeadTimeEnd);
   if (End > UncountedStart) m_StripsTotalDeadtime += (End - UncountedStart).GetAsSeconds();
   m_FastClearDeadTimeEnd = std::max(m_FastClearDeadTimeEnd, End);
   m_DeadTimeEnd = m_FastClearDeadTimeEnd;

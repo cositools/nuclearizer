@@ -79,7 +79,7 @@ MModuleDEESMEX::MModuleDEESMEX() : MModule()
   
   // Default to adding noise to the simulated energies
   m_ApplyResolutionCalibration = true;
-  m_EnableShieldVeto = true;
+  m_EnableACSVeto = true;
   m_EnableGuardRingVeto = true;
 
   // Default to adding noise to the simulated timing values
@@ -122,14 +122,14 @@ bool MModuleDEESMEX::Initialize()
 
   // Pass the deadtime file to the SubModules using it
   m_StripTrigger.SetDeadtimeFileName(m_DeadtimeFileName);
-  m_ShieldTrigger.SetDeadtimeFileName(m_DeadtimeFileName);
+  m_ACSTrigger.SetDeadtimeFileName(m_DeadtimeFileName);
 
   // Each Initialize() should handle its own error messaging
   if (m_Intake.Initialize() == false) return false;
   if (m_RandomCoincidence.Initialize() == false) return false;
   if (m_ACSEnergyCorrection.Initialize() == false) return false;
   if (m_ACSReadout.Initialize() == false) return false;
-  if (m_ShieldTrigger.Initialize() == false) return false;
+  if (m_ACSTrigger.Initialize() == false) return false;
   if (m_ChargeTransport.Initialize() == false) return false;
   if (m_StripReadoutNoise.Initialize() == false) return false;
   if (m_StripReadout.Initialize() == false) return false;
@@ -172,18 +172,18 @@ bool MModuleDEESMEX::AnalyzeEvent(MReadOutAssembly* Event)
   m_ACSEnergyCorrection.AnalyzeEvent(Event);
 
 
-  // Step (5): Handle the shield readout: Energy to ADCs and thresholds
+  // Step (5): Handle the ACS readout: Energy to ADCs and thresholds
   m_ACSReadout.Clear();
   m_ACSReadout.AnalyzeEvent(Event);
 
 
-  // Step (6): the shield veto / trigger, handle pre-scalers, calculate dead-time, calculate random coincidence time
-  // Let the shield module accept coincident hits and reject hits on busy panels.
-  m_ShieldTrigger.Clear();
-  m_ShieldTrigger.AnalyzeEvent(Event);
-  if (m_EnableShieldVeto == true && m_ShieldTrigger.HasShieldVeto() == true) {
-    Event->SetShieldVeto(true);
-    m_StripTrigger.ApplyFastClearDeadtime(m_ShieldTrigger.GetShieldVetoTime());
+  // Step (6): the ACS veto / trigger, handle pre-scalers, calculate dead-time, calculate random coincidence time
+  // Let the ACS module accept coincident hits and reject hits on busy panels.
+  m_ACSTrigger.Clear();
+  m_ACSTrigger.AnalyzeEvent(Event);
+  if (m_EnableACSVeto == true && m_ACSTrigger.HasACSVeto() == true) {
+    Event->SetACSVeto(true);
+    m_StripTrigger.ApplyFastClearDeadtime(m_ACSTrigger.GetACSVetoTime());
 
     // Clean up
     
@@ -253,7 +253,7 @@ void MModuleDEESMEX::Finalize()
   m_RandomCoincidence.Finalize();
   m_ACSEnergyCorrection.Finalize();
   m_ACSReadout.Finalize();
-  m_ShieldTrigger.Finalize();
+  m_ACSTrigger.Finalize();
   m_ChargeTransport.Finalize();
   m_StripReadout.Finalize();
   m_StripReadoutNoise.Finalize();
@@ -289,7 +289,7 @@ bool MModuleDEESMEX::ReadXmlConfiguration(MXmlNode* Node)
   m_RandomCoincidence.ReadXmlConfiguration(Node);
   m_ACSEnergyCorrection.ReadXmlConfiguration(Node);
   m_ACSReadout.ReadXmlConfiguration(Node);
-  m_ShieldTrigger.ReadXmlConfiguration(Node);
+  m_ACSTrigger.ReadXmlConfiguration(Node);
   m_ChargeTransport.ReadXmlConfiguration(Node);
   m_StripReadout.ReadXmlConfiguration(Node);
   m_StripReadoutNoise.ReadXmlConfiguration(Node);
@@ -318,9 +318,11 @@ bool MModuleDEESMEX::ReadXmlConfiguration(MXmlNode* Node)
   if (ResolutionCalibrationNode != nullptr) {
     m_ApplyResolutionCalibration  = ResolutionCalibrationNode->GetValueAsBoolean();
   }
-  MXmlNode* EnableShieldVetoNode = Node->GetNode("EnableShieldVeto");
-  if (EnableShieldVetoNode != nullptr) {
-    m_EnableShieldVeto = EnableShieldVetoNode->GetValueAsBoolean();
+  MXmlNode* EnableACSVetoNode = Node->GetNode("EnableACSVeto");
+  // Keep configurations saved with the previous option name readable.
+  if (EnableACSVetoNode == nullptr) EnableACSVetoNode = Node->GetNode("EnableShieldVeto");
+  if (EnableACSVetoNode != nullptr) {
+    m_EnableACSVeto = EnableACSVetoNode->GetValueAsBoolean();
   }
   MXmlNode* EnableGuardRingVetoNode = Node->GetNode("EnableGuardRingVeto");
   if (EnableGuardRingVetoNode != nullptr) {
@@ -349,7 +351,7 @@ MXmlNode* MModuleDEESMEX::CreateXmlConfiguration()
   m_RandomCoincidence.CreateXmlConfiguration(Node);
   m_ACSEnergyCorrection.CreateXmlConfiguration(Node);
   m_ACSReadout.CreateXmlConfiguration(Node);
-  m_ShieldTrigger.CreateXmlConfiguration(Node);
+  m_ACSTrigger.CreateXmlConfiguration(Node);
   m_ChargeTransport.CreateXmlConfiguration(Node);
   m_StripReadout.CreateXmlConfiguration(Node);
   m_StripReadoutNoise.CreateXmlConfiguration(Node);
@@ -366,8 +368,8 @@ MXmlNode* MModuleDEESMEX::CreateXmlConfiguration()
 
   // Add noise button for energies
   new MXmlNode(Node, "ApplyResolutionCalibration", m_ApplyResolutionCalibration);
-  // Add shield veto effects button
-  new MXmlNode(Node, "EnableShieldVeto", m_EnableShieldVeto);
+  // Add ACS veto effects button
+  new MXmlNode(Node, "EnableACSVeto", m_EnableACSVeto);
   // Add guard ring veto effects button
   new MXmlNode(Node, "EnableGuardRingVeto", m_EnableGuardRingVeto);
 

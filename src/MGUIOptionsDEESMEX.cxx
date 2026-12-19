@@ -85,9 +85,9 @@ void MGUIOptionsDEESMEX::Create()
   TGHorizontalFrame* VetoButtonFrame = new TGHorizontalFrame(m_OptionsFrame);
   TGLayoutHints* VetoButtonLayout = new TGLayoutHints(kLHintsTop | kLHintsLeft, 0, 30, 0, 0);
 
-  m_EnableShieldVetoButton = new TGCheckButton(VetoButtonFrame, "Enable Shield veto");
-  m_EnableShieldVetoButton->SetOn(dynamic_cast<MModuleDEESMEX*>(m_Module)->GetEnableShieldVeto());
-  VetoButtonFrame->AddFrame(m_EnableShieldVetoButton, VetoButtonLayout);
+  m_EnableACSVetoButton = new TGCheckButton(VetoButtonFrame, "Enable ACS veto");
+  m_EnableACSVetoButton->SetOn(dynamic_cast<MModuleDEESMEX*>(m_Module)->GetEnableACSVeto());
+  VetoButtonFrame->AddFrame(m_EnableACSVetoButton, VetoButtonLayout);
 
   m_EnableGuardRingVetoButton = new TGCheckButton(VetoButtonFrame, "Enable Guard Ring veto");
   m_EnableGuardRingVetoButton->SetOn(dynamic_cast<MModuleDEESMEX*>(m_Module)->GetEnableGuardRingVeto());
@@ -157,7 +157,7 @@ void MGUIOptionsDEESMEX::Create()
   m_StripMapFileSelector->SetFileType("Strip map file", "*.map");
   m_OptionsFrame->AddFrame(m_StripMapFileSelector, LabelLayout);
 
-  // shield energy correction file
+  // ACS energy correction file
   m_ACSEnergyCorrectionFileSelector = new MGUIEFileSelector(m_OptionsFrame,
                                                                "Please select an energy correction file for the ACS DEE:",
                                                                dynamic_cast<MModuleDEESMEX*>(m_Module)->GetACSEnergyCorrectionFileName());
@@ -235,7 +235,7 @@ bool MGUIOptionsDEESMEX::OnApply()
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetDeadtimeFileName(m_DeadtimeFileSelector->GetFileName());
   
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetApplyResolutionCalibration(m_ResolutionCalibrationButton->IsOn());
-  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetEnableShieldVeto(m_EnableShieldVetoButton->IsOn());
+  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetEnableACSVeto(m_EnableACSVetoButton->IsOn());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetEnableGuardRingVeto(m_EnableGuardRingVetoButton->IsOn());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetApplyTimingResolutionCalibration(m_TimingResolutionCalibrationButton->IsOn());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetHardwareThresholdFileName(m_ThresholdFileSelector->GetFileName());
