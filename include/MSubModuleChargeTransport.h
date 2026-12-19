@@ -26,6 +26,10 @@
 #include "MSubModule.h"
 #include "MDStrip3D.h"
 
+// Nuclearizer libs:
+#include "MModuleDepthCalibration.h"
+#include "MModuleTrappingCorrection.h"
+
 // Forward declarations:
 
 
@@ -57,6 +61,11 @@ class MSubModuleChargeTransport : public MSubModule
   void SetDepthCoefficientsFileName( const MString& FileName) { m_DepthCoefficientsFileName = FileName; }
   //! Get filename for coefficients file
   MString GetDepthCoefficientsFileName() const { return m_DepthCoefficientsFileName; }
+
+  //! Set filename for the charge trapping parameters file
+  void SetTrappingCorrectionFileName( const MString& FileName) { m_TrappingCorrectionFileName = FileName; }
+  //! Get filename for the charge trapping parameters file
+  MString GetTrappingCorrectionFileName() const { return m_TrappingCorrectionFileName; }
 
   //! Default destructor
   virtual ~MSubModuleChargeTransport();
@@ -111,6 +120,9 @@ class MSubModuleChargeTransport : public MSubModule
 
   list<MDEEStripHit> m_ChargeTransportHits;
 
+  //! Depth calibration module (used for inverse depth calibration)
+  MModuleDepthCalibration m_DepthCalibration;
+
   //! Filename of the depth calibration coefficients (stretch, offset, timing noise, ...)
   MString m_DepthCoefficientsFileName;
 
@@ -131,6 +143,11 @@ class MSubModuleChargeTransport : public MSubModule
   unordered_map<int, vector<double>> m_HoleDriftTimes;
   //! The corresponding hole-drift-time interpolation spline
   unordered_map<int, TSpline3*> m_HoleDriftSplines;
+
+  //! Trapping correction module (used for inverse charge trapping correction)
+  MModuleTrappingCorrection m_TrappingCorrection;
+  //! Filename of trapping correction parameters file
+  MString m_TrappingCorrectionFileName;
 
   // private members:
  private:

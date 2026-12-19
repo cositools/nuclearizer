@@ -37,9 +37,6 @@
 #include "MDShapeIntersection.h"
 #include "MDShapeTUBS.h"
 
-// Nuclearizer libs:
-#include "MModuleDepthCalibration.h"
-
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -77,6 +74,13 @@ bool MSubModuleChargeTransport::Initialize()
   if (m_Geometry == nullptr) {
     if (g_Verbosity >= c_Error) {
       cout << "ERROR in MSubModuleChargeTransport::Initialize: m_Geometry is a nullptr" << endl;
+    }
+    return false;
+  }
+
+  if (m_Geometry == nullptr) {
+    if (g_Verbosity >= c_Error) {
+      cout << "MSubModuleChargeTransport::Initialize: ERROR: No geometry found" << endl;
     }
     return false;
   }
@@ -169,23 +173,22 @@ bool MSubModuleChargeTransport::Initialize()
   m_HoleDriftTimes.clear();
 
   // Load depth-related files using the parsers in MModuleDepthCalibration
-  MModuleDepthCalibration DepthCalibration;
-  DepthCalibration.SetUCSDOverride(false);
+  m_DepthCalibration.SetUCSDOverride(false);
 
   // Determine the thicknesses of the individual detectors from the geometry
-  if (DepthCalibration.LoadDetectorDimensions(m_Geometry) == false) {
+  if (m_DepthCalibration.LoadDetectorDimensions(m_Geometry) == false) {
     return false;
   }
 
   // Load CTD-to-depth splines
-  DepthCalibration.SetSplinesFileName(m_DepthSplinesFileName);
-  if (DepthCalibration.LoadSplinesFile(m_DepthSplinesFileName) == true) {
+  m_DepthCalibration.SetSplinesFileName(m_DepthSplinesFileName);
+  if (m_DepthCalibration.LoadSplinesFile(m_DepthSplinesFileName) == true) {
 
     // There should be at least three more columns with 1. the CTDmap, 2. the electron drift times and 3. the hole drift times
-    unordered_map<int, vector<vector<double>>> Columns = DepthCalibration.GetCTDMap();
+    unordered_map<int, vector<vector<double>>> Columns = m_DepthCalibration.GetCTDMap();
 
     // Copy the depth grid, CTD splines and the charge carrier drift times
-    m_DepthGrid = DepthCalibration.GetDepthGrid();
+    m_DepthGrid = m_DepthCalibration.GetDepthGrid();
     for (auto const& [DetID, Column] : Columns) {
       if (Column.size() < 3) {
         if (g_Verbosity >= c_Error) {
@@ -219,12 +222,23 @@ bool MSubModuleChargeTransport::Initialize()
   }
 
   // Load depth calibration coefficients
-  DepthCalibration.SetCoeffsFileName(m_DepthCoefficientsFileName);
-  if (DepthCalibration.LoadCoeffsFile(m_DepthCoefficientsFileName) == true) {
+  m_DepthCalibration.SetCoeffsFileName(m_DepthCoefficientsFileName);
+  if (m_DepthCalibration.LoadCoeffsFile(m_DepthCoefficientsFileName) == true) {
     // Copy depth calibration coefficients
-    m_Coeffs = DepthCalibration.GetCoeffs();
-
+    m_Coeffs = m_DepthCalibration.GetCoeffs();
   } else {
+    return false;
+  }
+
+  // Load the charge trapping correction parameters
+  MFile TrappingCorrectionFile;
+  if (TrappingCorrectionFile.Open(m_TrappingCorrectionFileName) == false) {
+    return false;
+  }
+
+  m_TrappingCorrection.SetDepthCalibration(&m_DepthCalibration);
+  m_TrappingCorrection.SetTrappingCorrectionFileName(m_TrappingCorrectionFileName);
+  if (m_TrappingCorrection.LoadTrappingCorrectionFile(m_TrappingCorrectionFileName) == false) {
     return false;
   }
 
@@ -405,6 +419,9 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
       }
     }
 
+    // Determine the amount of charge trapping
+    double CCE = m_TrappingCorrection.GetSimBasedScalingFactor(Pos.Z(), DetID, isLV);
+
     // Apply charge sharing based on relative coordinate to the gap of that strip (0 <= X < XPitch)
     double FromGap = std::fmod(P + PWidth/2.0, PPitch);
 
@@ -432,7 +449,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     MDEEStripHit MainSH = SH;
     MainSH.m_ROE.SetStripID(ID);
     MainSH.m_OppositeStripID = OppositeStripID;
-    MainSH.m_Energy = MainStripEnergy;
+    MainSH.m_Energy = MainStripEnergy * CCE;
     // TODO: Implement a more realistic parameterization to determine nearest-neighbor timing values
     MainSH.m_FastPeakTime = FastPeakTime - 50 * (1 - MainStripEnergy / SH.m_SimulatedEnergy);
     MainSH.m_IsGuardRing = false;
@@ -440,7 +457,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
 
     // create MDEEStripHit for the left NN
     MDEEStripHit NNLeftSH = SH;
-    NNLeftSH.m_Energy = std::max(NNLeftStripEnergy, 0.0);
+    NNLeftSH.m_Energy = std::max(NNLeftStripEnergy * CCE, 0.0);
     NNLeftSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNLeftStripEnergy / SH.m_SimulatedEnergy);
     NNLeftSH.m_OppositeStripID = OppositeStripID;
     if (ID > 0) {
@@ -454,7 +471,7 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
     
     // create MDEEStripHit for the right NN
     MDEEStripHit NNRightSH = SH;
-    NNRightSH.m_Energy = std::max(NNRightStripEnergy, 0.0);
+    NNRightSH.m_Energy = std::max(NNRightStripEnergy * CCE, 0.0);
     NNRightSH.m_FastPeakTime = FastPeakTime - 50 * (1 - NNRightStripEnergy / SH.m_SimulatedEnergy);
     NNRightSH.m_OppositeStripID = OppositeStripID;
     if (ID < NStrips - 1) {
@@ -468,7 +485,8 @@ void MSubModuleChargeTransport::RunChargeTransportForHit(MDEEStripHit& SH, bool 
 
   } else {
     // TODO: implement charge sharing also for GR events
-    SH.m_Energy = SH.m_SimulatedEnergy;
+    double CCE = m_TrappingCorrection.GetSimBasedScalingFactor(Pos.Z(), DetID, isLV);
+    SH.m_Energy = SH.m_SimulatedEnergy * CCE;
     SH.m_ROE.SetStripID(NStrips);
     SH.m_IsGuardRing = true;
     m_ChargeTransportHits.push_back(SH);
@@ -498,6 +516,8 @@ void MSubModuleChargeTransport::Finalize()
   m_ElectronDriftSplines.clear();
   m_HoleDriftSplines.clear();
 
+  m_DepthCalibration.Finalize();
+
   MSubModule::Finalize();
 }
 
@@ -508,6 +528,10 @@ void MSubModuleChargeTransport::Finalize()
 bool MSubModuleChargeTransport::ReadXmlConfiguration(MXmlNode* Node)
 {
   //! Read the configuration data from an XML node
+  MXmlNode* N = Node->GetNode("TrappingCorrectionFileName");
+  if (N != nullptr) {
+    m_TrappingCorrectionFileName = N->GetValue();
+  }
   return true;
 }
 
@@ -518,6 +542,7 @@ bool MSubModuleChargeTransport::ReadXmlConfiguration(MXmlNode* Node)
 MXmlNode* MSubModuleChargeTransport::CreateXmlConfiguration(MXmlNode* Node)
 {
   //! Create an XML node tree from the configuration
+  new MXmlNode(Node, "TrappingCorrectionFileName", m_TrappingCorrectionFileName);
   return Node;
 }
 

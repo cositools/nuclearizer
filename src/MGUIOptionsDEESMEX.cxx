@@ -157,6 +157,11 @@ void MGUIOptionsDEESMEX::Create()
   m_StripMapFileSelector->SetFileType("Strip map file", "*.map");
   m_OptionsFrame->AddFrame(m_StripMapFileSelector, LabelLayout);
 
+  m_TrappingCorrectionFileSelector = new MGUIEFileSelector(m_OptionsFrame, "Please select a trapping correction file:",
+    dynamic_cast<MModuleDEESMEX*>(m_Module)->GetTrappingCorrectionFileName());
+  m_TrappingCorrectionFileSelector->SetFileType("Trapping correction file", "*.csv");
+  m_OptionsFrame->AddFrame(m_TrappingCorrectionFileSelector, LabelLayout);
+
   // shield energy correction file
   m_ACSEnergyCorrectionFileSelector = new MGUIEFileSelector(m_OptionsFrame,
                                                                "Please select an energy correction file for the ACS DEE:",
@@ -231,6 +236,7 @@ bool MGUIOptionsDEESMEX::OnApply()
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetDepthSplinesFileName(m_DepthCalibrationSplinesFileSelector->GetFileName());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetTACCalFileName(m_TACCalFileSelector->GetFileName());
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetStripMapFileName(m_StripMapFileSelector->GetFileName());
+  dynamic_cast<MModuleDEESMEX*>(m_Module)->SetTrappingCorrectionFileName(m_TrappingCorrectionFileSelector->GetFileName());
 
   dynamic_cast<MModuleDEESMEX*>(m_Module)->SetDeadtimeFileName(m_DeadtimeFileSelector->GetFileName());
   

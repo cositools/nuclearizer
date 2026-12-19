@@ -87,10 +87,12 @@ class MGUIOptionsDEESMEX : public MGUIOptions
   MGUIEFileSelector* m_DepthCalibrationCoeffsFileSelector;
   //! Depth calibration splines file name
   MGUIEFileSelector* m_DepthCalibrationSplinesFileSelector;
-  //! Depth calibration splines file name
+  //! TAC calibration file name
   MGUIEFileSelector* m_TACCalFileSelector;
   //! Strip map file name
   MGUIEFileSelector* m_StripMapFileSelector;
+  //! Charge trapping correction file name
+  MGUIEFileSelector* m_TrappingCorrectionFileSelector;
   //! Apply fudge factor
   TGCheckButton* m_ApplyFudgeFactorSelector;
   //! Use stop after a maximum number of events

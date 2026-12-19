@@ -1388,7 +1388,7 @@ bool UTNModuleDepthCalibration::TestCrashCandidates()
     M.LoadCoeffsFile(ShortHeader);
     return M.GetCoeffsEnergy() == 59.5;
   });
-  Passed = ExpectedToFail(EvaluateTrue("LoadCoeffsFile()", "short ### header", "A short ### header keeps the default energy of 59.5 keV", EnergyKept)) && Passed;
+  Passed = EvaluateTrue("LoadCoeffsFile()", "short ### header", "A short ### header keeps the default energy of 59.5 keV", EnergyKept) && Passed;
 
   // A bare ### line in the splines file is not tested: LoadSplinesFile() reads tokens[1] out of bounds,
   // so the result is random until that is fixed. Add the check "a ### line without detector ID is rejected" with the fix.
