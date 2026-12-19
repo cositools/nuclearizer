@@ -363,10 +363,10 @@ bool UTNSubModuleShieldTrigger::TestPanels()
   // Each D crystal shares its X panel but must count as a distinct readout crystal.
   for (int Side = 0; Side < 2; ++Side) {
     MSubModuleShieldTrigger M;
-    if (!InitializeStandard(M)) return EvaluateTrue("Initialize()", "X/D coincidence", "Initialize succeeds", false);
+    if (InitializeStandard(M) == false) return EvaluateTrue("Initialize()", "X/D coincidence", "Initialize succeeds", false);
     Analyze(M, 300.0, MString("X") + Side, 0);
     Analyze(M, 300.0000005, MString("D") + Side, 0);
-    Passed = EvaluateNear("GetShieldDeadTimeEnd()", Side, "Coincident X and D crystals extend the shared window to 7 us", M.GetShieldDeadTimeEnd().GetAsDouble(), 300.000007, 2e-9) && Passed;
+    Passed = EvaluateNear("GetShieldDeadTimeEnd()", Side, "Coincident X and D crystals extend the shared window to 7 µs", M.GetShieldDeadTimeEnd().GetAsDouble(), 300.000007, 2e-9) && Passed;
   }
 
   // The bottom shield Z0 / Z1 has the crystals 0-4 (ACS_Z0_0 .. ACS_Z0_4 in COSISMEX.ACS.det): every crystal must veto
@@ -408,7 +408,7 @@ bool UTNSubModuleShieldTrigger::TestPanels()
       continue;
     }
     Analyze(M, 300.0, Pair.FirstDetector, Pair.FirstCrystal);
-    // 3 us is after the 1 us coincidence window, but inside the 5 us dead time.
+    // 3 us is after the 1 µs coincidence window, but inside the 5 us dead time.
     Analyze(M, 300.000003, Pair.SecondDetector, Pair.SecondCrystal);
     Passed = Evaluate("IsShieldDead()", Scenario, "Only a hit sharing the busy electronics is rejected", M.IsShieldDead(), Pair.SharesDeadTime) && Passed;
     Passed = EvaluateNear("GetShieldDeadTimeEnd()", Scenario, "An independent group starts its own dead time", M.GetShieldDeadTimeEnd().GetAsDouble(), 300.0 + (Pair.SharesDeadTime ? 5e-6 : 8e-6), 2e-9) && Passed;
@@ -424,7 +424,7 @@ bool UTNSubModuleShieldTrigger::TestPanels()
   double ShortWindow = P.GetShieldDeadTimeEnd().GetAsDouble() - 200.0;
   Passed = EvaluateTrue("GetShieldDeadTimeEnd()", "two crystals of X0 vs one crystal of X1", "Precondition: the two-crystal window is more than 1 us longer than the one-crystal window", LongWindow > ShortWindow + 1e-6) && Passed;
   if (LongWindow > ShortWindow + 1e-6) {
-    // GeD-only event after the X1 window (and its 0.5 us extension), but within the old X0 window length
+    // GeD-only event after the X1 window (and its 0.5 µs extension), but within the old X0 window length
     Analyze(P, 200.0 + LongWindow, "");
     Passed = EvaluateFalse("HasShieldVeto()", "GeD-only event after the X1 window, within the length of an old X0 window", "No panel is busy, thus the event is not vetoed", P.HasShieldVeto()) && Passed;
   }
